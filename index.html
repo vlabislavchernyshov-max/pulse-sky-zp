@@ -28,7 +28,7 @@
       display: flex;
       align-items: center;
       gap: 10px;
-      background: rgba(15, 23, 42, 0.9);
+      background: rgba(15, 23, 42, 0.92);
       backdrop-filter: blur(8px);
       border: 1px solid rgba(148, 163, 184, 0.22);
       border-radius: 12px;
@@ -76,14 +76,17 @@
       text-transform: uppercase;
     }
     .target-card {
-      background: rgba(30, 41, 59, 0.78);
-      border-left: 3px solid #f97316;
+      background: rgba(30, 41, 59, 0.8);
+      border-left: 3px solid #38bdf8;
       border-radius: 8px;
       padding: 8px 10px;
       margin-bottom: 8px;
       font-size: 12px;
     }
     .target-card.su34,
+    .target-card.su35,
+    .target-card.su30,
+    .target-card.su57,
     .target-card.kab,
     .target-card.ballistic,
     .target-card.cruise_missile {
@@ -111,9 +114,9 @@
       gap: 5px;
       padding: 4px 8px;
       border-radius: 8px;
-      background: #1e293b;
+      background: #0f172a;
       color: #fff;
-      border: 1.5px solid #f97316;
+      border: 1.5px solid #38bdf8;
       font-size: 11px;
       font-weight: 700;
       white-space: nowrap;
@@ -150,13 +153,15 @@
   <script>
     const FIREBASE_URL = 'https://pulse-of-the-sky-zaporizhzhia-default-rtdb.europe-west1.firebasedatabase.app';
 
-    const map = L.map('map', { zoomControl: true }).setView([47.72, 35.45], 9);
+    const map = L.map('map', { zoomControl: true }).setView([47.75, 35.35], 9);
     L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
       attribution: '&copy; OpenStreetMap &copy; CARTO',
       maxZoom: 18
     }).addTo(map);
 
-    const layerGroup = L.layerGroup().addTo(map);
+    const markersById = new Map();
+    const linesById = new Map();
+    const animStateById = new Map();
 
     function getPinClass(type) {
       if (['su34', 'su35', 'su30', 'su57', 'kab', 'ballistic', 'cruise_missile'].includes(type)) return 'danger';
@@ -170,87 +175,137 @@
       return '#38bdf8';
     }
 
-    function renderState(data) {
-      if (!data) return;
-      const targets = Array.isArray(data.targets) ? data.targets : [];
-
+    function renderList(targets) {
       document.getElementById('target-count').textContent = `${targets.length} цілей`;
       document.getElementById('panel-sub').textContent = `${targets.length}`;
-      document.getElementById('last-update').textContent = data.updated || '--:--:--';
 
       const listEl = document.getElementById('targets-list');
       if (!targets.length) {
         listEl.innerHTML = '<div style="color:#94a3b8;font-size:12px;">Активних цілей немає</div>';
-      } else {
-        listEl.innerHTML = targets.map(t => {
-          const cnt = t.count && t.count > 1 ? ` ×${t.count}` : '';
-          const routeText = t.from_name && t.to_name && t.from_name !== t.to_name
-            ? `${t.from_name} → ${t.to_name}`
-            : (t.to_name || t.from_name || '—');
-          return `
-            <div class="target-card ${t.type || ''}">
-              <div class="target-top">
-                <span>${t.name || 'Ціль'}${cnt}</span>
-                <span class="target-time">${t.updated_str || ''}</span>
-              </div>
-              <div class="target-route">${routeText}</div>
-            </div>
-          `;
-        }).join('');
+        return;
       }
 
-      layerGroup.clearLayers();
+      listEl.innerHTML = targets.map(t => {
+        const cnt = t.count && t.count > 1 ? ` ×${t.count}` : '';
+        const routeText = t.from_name && t.to_name && t.from_name !== t.to_name
+          ? `${t.from_name} → ${t.to_name}`
+          : (t.to_name || t.from_name || '—');
+        return `
+          <div class="target-card ${t.type || ''}">
+            <div class="target-top">
+              <span>${t.name || 'Ціль'}${cnt}</span>
+              <span class="target-time">${t.updated_str || ''}</span>
+            </div>
+            <div class="target-route">${routeText}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function syncTargets(data) {
+      if (!data) return;
+      document.getElementById('last-update').textContent = data.updated || '--:--:--';
+      const targets = Array.isArray(data.targets) ? data.targets : [];
+      renderList(targets);
+
+      const seenIds = new Set();
 
       targets.forEach(t => {
+        if (!t || !t.id) return;
+        seenIds.add(t.id);
+
         const pts = Array.isArray(t.route_points) && t.route_points.length
           ? t.route_points.map(p => p.coords).filter(c => Array.isArray(c) && c.length === 2)
           : [];
 
-        const headCoords = pts.length
+        const targetHead = pts.length
           ? pts[pts.length - 1]
           : (Array.isArray(t.to_coords) ? t.to_coords : t.from_coords);
 
-        if (!Array.isArray(headCoords) || headCoords.length !== 2) return;
+        if (!Array.isArray(targetHead) || targetHead.length !== 2) return;
 
         const color = getColor(t.type);
         if (pts.length >= 2) {
-          L.polyline(pts, {
-            color,
-            weight: 3,
-            opacity: 0.9,
-            dashArray: '6, 5'
-          }).addTo(layerGroup);
+          let line = linesById.get(t.id);
+          if (!line) {
+            line = L.polyline(pts, { color, weight: 3, opacity: 0.88, dashArray: '6, 5' }).addTo(map);
+            linesById.set(t.id, line);
+          } else {
+            line.setLatLngs(pts);
+            line.setStyle({ color });
+          }
+        } else if (linesById.has(t.id)) {
+          map.removeLayer(linesById.get(t.id));
+          linesById.delete(t.id);
         }
 
         const cntBadge = t.count && t.count > 1 ? ` ×${t.count}` : '';
         const placeLabel = t.to_name || t.from_name || '';
-        const icon = L.divIcon({
-          className: '',
-          html: `<div class="pin ${getPinClass(t.type)}">${t.name || 'Ціль'}${cntBadge}${placeLabel ? ' • ' + placeLabel : ''}</div>`,
-          iconSize: null
-        });
+        const html = `<div class="pin ${getPinClass(t.type)}">${t.name || 'Ціль'}${cntBadge}${placeLabel ? ' • ' + placeLabel : ''}</div>`;
 
-        L.marker(headCoords, { icon })
-          .bindPopup(`<b>${t.name || 'Ціль'}${cntBadge}</b><br>${t.from_name || ''} → ${t.to_name || ''}<br><small>${t.updated_str || ''}</small>`)
-          .addTo(layerGroup);
+        let anim = animStateById.get(t.id);
+        if (!anim) {
+          anim = {
+            current: [targetHead[0], targetHead[1]],
+            goal: [targetHead[0], targetHead[1]]
+          };
+          animStateById.set(t.id, anim);
+        } else {
+          anim.goal = [targetHead[0], targetHead[1]];
+        }
+
+        let marker = markersById.get(t.id);
+        if (!marker) {
+          const icon = L.divIcon({ className: '', html, iconSize: null });
+          marker = L.marker(anim.current, { icon })
+            .bindPopup(`<b>${t.name || 'Ціль'}${cntBadge}</b><br>${t.from_name || ''} → ${t.to_name || ''}<br><small>${t.updated_str || ''}</small>`)
+            .addTo(map);
+          markersById.set(t.id, marker);
+        } else {
+          const icon = L.divIcon({ className: '', html, iconSize: null });
+          marker.setIcon(icon);
+          marker.setPopupContent(`<b>${t.name || 'Ціль'}${cntBadge}</b><br>${t.from_name || ''} → ${t.to_name || ''}<br><small>${t.updated_str || ''}</small>`);
+        }
       });
+
+      for (const [id, marker] of markersById.entries()) {
+        if (!seenIds.has(id)) {
+          map.removeLayer(marker);
+          markersById.delete(id);
+          animStateById.delete(id);
+          if (linesById.has(id)) {
+            map.removeLayer(linesById.get(id));
+            linesById.delete(id);
+          }
+        }
+      }
     }
+
+    function animateMarkers() {
+      for (const [id, anim] of animStateById.entries()) {
+        const marker = markersById.get(id);
+        if (!marker) continue;
+        anim.current[0] += (anim.goal[0] - anim.current[0]) * 0.14;
+        anim.current[1] += (anim.goal[1] - anim.current[1]) * 0.14;
+        marker.setLatLng(anim.current);
+      }
+      requestAnimationFrame(animateMarkers);
+    }
+    requestAnimationFrame(animateMarkers);
 
     async function pollState() {
       try {
         const res = await fetch(`/api/state?t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
-          const data = await res.json();
-          renderState(data);
+          syncTargets(await res.json());
           return;
         }
       } catch (_) {}
 
       try {
-        const res = await fetch('./radar_state.json?t=' + Date.now(), { cache: 'no-store' });
+        const res = await fetch(`./radar_state.json?t=${Date.now()}`, { cache: 'no-store' });
         if (res.ok) {
-          const data = await res.json();
-          renderState(data);
+          syncTargets(await res.json());
           return;
         }
       } catch (_) {}
@@ -259,15 +314,14 @@
         try {
           const res = await fetch(`${FIREBASE_URL}/radar.json?t=${Date.now()}`, { cache: 'no-store' });
           if (res.ok) {
-            const data = await res.json();
-            renderState(data);
+            syncTargets(await res.json());
           }
         } catch (_) {}
       }
     }
 
     pollState();
-    setInterval(pollState, 3000);
+    setInterval(pollState, 2500);
   </script>
 </body>
 </html>
