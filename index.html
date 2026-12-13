@@ -98,6 +98,22 @@
       font-variant-numeric: tabular-nums;
     }
 
+    .status-pill {
+      padding: 5px 8px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1px solid var(--border);
+      background: rgba(255, 46, 59, 0.18);
+      color: #ff6b75;
+    }
+
+    .status-pill.ok {
+      background: rgba(34, 197, 94, 0.16);
+      border-color: rgba(34, 197, 94, 0.5);
+      color: #4ade80;
+    }
+
     .btn {
       cursor: pointer;
       padding: 5px 9px;
@@ -412,6 +428,7 @@
         <span>RADAR PRO // ЗАПОРІЖЖЯ</span>
       </div>
       <div class="controls">
+        <div class="status-pill" id="conn-status">ПІДКЛЮЧЕННЯ...</div>
         <div class="stat">ЦІЛЕЙ: <strong id="stat-count">0</strong></div>
         <div class="stat">ОНОВЛЕНО: <strong id="stat-time">--:--:--</strong></div>
         <button class="btn cyan active" id="btn-rings">КІЛЬЦЯ</button>
@@ -475,7 +492,7 @@
           <div class="hud-deg" id="hud-deg">ZAP</div>
           <div>
             <strong id="hud-title">МОНІТОРИНГ ЗАПОРІЖЖЯ</strong>
-            <span id="hud-sub">Клік по карті — додати/виправити точку • «ТОЧКИ БАЗИ» — перетягування сёл на карті</span>
+            <span id="hud-sub">Клік по карті — додати/виправити точку • «ТОЧКИ БАЗИ» — перевірка координат</span>
           </div>
         </div>
       </section>
@@ -637,7 +654,11 @@
       artillery: "#94a378"
     };
 
-    let customIcons = JSON.parse(localStorage.getItem('radar_custom_icons') || '{}');
+    let customIcons = {};
+    try {
+      customIcons = JSON.parse(localStorage.getItem('radar_custom_icons') || '{}');
+    } catch (_) {}
+
     let groupFilter = 'all';
     let typeFilter = 'all';
     let searchText = '';
@@ -653,7 +674,6 @@
     let locationsMap = {};
     let clickedLatLng = null;
 
-    // Заполняем селекты типов
     ['m-type', 'ic-type'].forEach(selId => {
       const el = document.getElementById(selId);
       el.innerHTML = Object.entries(TYPE_LABELS)
@@ -712,7 +732,7 @@
 
     function getIconSize(type, overrideSize = null) {
       if (overrideSize) return overrideSize;
-      return Number(customIcons[type]?.size || 36);
+      return Number((customIcons[type] && customIcons[type].size) || 36);
     }
 
     function iconSVG(type, s = null) {
@@ -769,7 +789,7 @@
       const dLat = r(b[0] - a[0]);
       const dLon = r(b[1] - a[1]);
       const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLon / 2) ** 2;
-      return 6371 * 2 * Math.atan2(Math.sqrt(h), math.sqrt(1 - h));
+      return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
     }
 
     function bearing(a, b) {
@@ -780,7 +800,6 @@
       return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
     }
 
-    // Реальная кинематика: летит между точками или по прогнозу на Запорожье, либо кружит по орбите
     function getKinematics(t) {
       if (!Array.isArray(t.to_coords) || t.to_coords.length !== 2) return null;
       const nowSec = Date.now() / 1000;
@@ -1012,7 +1031,6 @@
       }
     }
 
-    // Плавная 60 FPS анимация движения целей по карте
     function animateFrame() {
       markerRefs.forEach(({ marker, target }) => {
         const kin = getKinematics(target);
@@ -1021,6 +1039,17 @@
       requestAnimationFrame(animateFrame);
     }
     requestAnimationFrame(animateFrame);
+
+    function setConnStatus(ok) {
+      const el = document.getElementById('conn-status');
+      if (ok) {
+        el.textContent = 'ONLINE';
+        el.classList.add('ok');
+      } else {
+        el.textContent = 'OFFLINE (ЗАПУСТИ BOT)';
+        el.classList.remove('ok');
+      }
+    }
 
     async function loadLocationsFromApi() {
       try {
@@ -1036,7 +1065,11 @@
     async function poll() {
       try {
         const res = await fetch('/api/state', { cache: 'no-store' });
-        if (!res.ok) return;
+        if (!res.ok) {
+          setConnStatus(false);
+          return;
+        }
+        setConnStatus(true);
         const data = await res.json();
         const incoming = Array.isArray(data.targets) ? data.targets : [];
         const hasNew = incoming.some(t => !knownIds.has(t.id));
@@ -1044,7 +1077,9 @@
         if (hasNew && knownIds.size > 0) beep();
         stateData = data;
         render();
-      } catch (_) {}
+      } catch (_) {
+        setConnStatus(false);
+      }
     }
 
     document.querySelectorAll('#filter-chips .chip').forEach(b => {
@@ -1148,7 +1183,6 @@
       document.getElementById('geo-modal-bg').classList.add('open');
     });
 
-    // Модалка точки базы
     const geoModal = document.getElementById('geo-modal-bg');
     document.getElementById('geo-x').addEventListener('click', () => geoModal.classList.remove('open'));
     document.getElementById('geo-cancel').addEventListener('click', () => geoModal.classList.remove('open'));
@@ -1170,7 +1204,6 @@
       geoModal.classList.remove('open');
     });
 
-    // Модалка конструктора иконок
     const iconModal = document.getElementById('icon-modal-bg');
     function updateIconPreview() {
       const tp = document.getElementById('ic-type').value;
@@ -1222,7 +1255,6 @@
       render();
     });
 
-    // Модалка симулятора TG
     const simModal = document.getElementById('sim-modal-bg');
     document.getElementById('btn-sim').addEventListener('click', () => simModal.classList.add('open'));
     document.getElementById('sim-x').addEventListener('click', () => simModal.classList.remove('open'));
@@ -1247,7 +1279,6 @@
       simModal.classList.remove('open');
     });
 
-    // Модалка ручной цели
     const modalBg = document.getElementById('modal-bg');
     document.getElementById('btn-add').addEventListener('click', () => modalBg.classList.add('open'));
     document.getElementById('modal-x').addEventListener('click', () => modalBg.classList.remove('open'));
@@ -1276,6 +1307,7 @@
       modalBg.classList.remove('open');
     });
 
+    render();
     loadLocationsFromApi();
     poll();
     setInterval(poll, 2500);
