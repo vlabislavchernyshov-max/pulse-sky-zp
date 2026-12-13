@@ -3,304 +3,277 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>TACTICAL RADAR PRO // Запоріжжя</title>
+  <title>SKY PULSE // ZP TACTICAL</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <style>
     :root {
-      --bg-0: #05070a;
-      --bg-1: #0b0f16;
-      --bg-2: #121823;
+      --bg-0: #040609;
+      --bg-1: rgba(11, 15, 23, 0.94);
+      --bg-2: rgba(20, 27, 40, 0.92);
       --accent: #ff2e3b;
-      --accent-soft: rgba(255, 46, 59, 0.16);
       --cyan: #38bdf8;
       --green: #22c55e;
-      --border: rgba(255, 255, 255, 0.09);
-      --border-accent: rgba(255, 46, 59, 0.55);
-      --text: #f1f5f9;
-      --muted: #8b98a9;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #f8fafc;
+      --muted: #94a3b8;
     }
 
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
     html, body {
       width: 100%;
       height: 100%;
       background: var(--bg-0);
       color: var(--text);
-      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       overflow: hidden;
     }
 
-    .app {
-      display: grid;
-      grid-template-rows: auto 1fr;
+    #map {
+      position: fixed;
+      inset: 0;
       width: 100vw;
       height: 100vh;
+      z-index: 1;
     }
 
-    .topbar {
+    /* Верхний плавающий HUD */
+    .top-hud {
+      position: fixed;
+      top: 10px;
+      left: 10px;
+      right: 10px;
+      z-index: 800;
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 10px;
-      background: var(--bg-1);
-      border-bottom: 1px solid var(--border);
       gap: 6px;
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--bg-1);
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.55);
       flex-wrap: wrap;
-      z-index: 900;
     }
 
     .brand {
       display: flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       font-size: 12px;
       font-weight: 800;
-      letter-spacing: 0.8px;
-      text-transform: uppercase;
+      letter-spacing: 0.7px;
     }
 
-    .dot {
+    .live-dot {
       width: 8px;
       height: 8px;
       border-radius: 50%;
       background: var(--accent);
       box-shadow: 0 0 10px var(--accent);
-      animation: blink 1.5s infinite;
+      animation: pulse 1.4s infinite;
     }
 
-    @keyframes blink {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.35; }
+    .live-dot.ok {
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
     }
 
-    .controls {
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.3); opacity: 0.4; }
+    }
+
+    .hud-actions {
       display: flex;
       align-items: center;
       gap: 5px;
       flex-wrap: wrap;
     }
 
-    .stat {
-      padding: 4px 7px;
-      border-radius: 4px;
+    .pill {
+      padding: 4px 8px;
+      border-radius: 8px;
       background: var(--bg-2);
       border: 1px solid var(--border);
       font-size: 11px;
       font-weight: 700;
-      color: var(--muted);
-    }
-
-    .stat strong { color: var(--text); }
-
-    .status-pill {
-      padding: 4px 7px;
-      border-radius: 4px;
-      font-size: 10px;
-      font-weight: 800;
-      border: 1px solid var(--border);
-      background: rgba(255, 46, 59, 0.18);
-      color: #ff6b75;
-    }
-
-    .status-pill.ok {
-      background: rgba(34, 197, 94, 0.16);
-      border-color: rgba(34, 197, 94, 0.5);
-      color: #4ade80;
-    }
-
-    .btn {
-      cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--bg-2);
       color: var(--text);
-      font-size: 10px;
-      font-weight: 700;
-      text-transform: uppercase;
+      cursor: pointer;
     }
 
-    .btn.active { border-color: var(--accent); background: var(--accent); color: #05070a; }
-    .btn.cyan.active { border-color: var(--cyan); background: var(--cyan); color: #05070a; }
-    .btn.green.active { border-color: var(--green); background: var(--green); color: #05070a; }
-
-    .grid {
-      display: grid;
-      grid-template-columns: 320px 1fr 280px;
-      height: 100%;
-      overflow: hidden;
+    .pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #040609;
     }
 
-    @media (max-width: 900px) {
-      .grid {
-        grid-template-columns: 1fr;
-        grid-template-rows: 52% 26% 22%;
-      }
-      .map-box { order: 1; }
-      .side.left { order: 2; border-right: none; border-top: 1px solid var(--border); }
-      .side.right { order: 3; border-left: none; border-top: 1px solid var(--border); }
+    .pill.cyan.active {
+      background: var(--cyan);
+      border-color: var(--cyan);
+      color: #040609;
     }
 
-    .side {
-      display: flex;
-      flex-direction: column;
-      background: var(--bg-1);
-      border-right: 1px solid var(--border);
-      overflow: hidden;
-    }
-
-    .side.right {
-      border-right: none;
-      border-left: 1px solid var(--border);
-    }
-
-    .side-head {
-      display: flex;
+    /* Плавающая карточка телеметрии выбранной цели */
+    .telemetry {
+      position: fixed;
+      top: 64px;
+      left: 10px;
+      right: 10px;
+      z-index: 790;
+      display: none;
       align-items: center;
       justify-content: space-between;
-      padding: 6px 10px;
-      border-bottom: 1px solid var(--border);
-      font-size: 10px;
-      font-weight: 800;
-      text-transform: uppercase;
-      color: var(--muted);
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 12px;
+      background: rgba(15, 20, 30, 0.95);
+      border: 1px solid rgba(255, 46, 59, 0.55);
+      backdrop-filter: blur(12px);
     }
 
-    .filters {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 4px;
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--border);
-      background: #080b10;
-    }
+    .telemetry.show { display: flex; }
 
-    .chip {
-      cursor: pointer;
-      padding: 2px 7px;
-      border-radius: 3px;
-      border: 1px solid var(--border);
-      background: var(--bg-2);
-      color: var(--muted);
-      font-size: 10px;
-      font-weight: 700;
-    }
-
-    .chip.active {
-      border-color: var(--accent);
-      color: var(--text);
-      background: var(--accent-soft);
-    }
-
-    .search-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 5px;
-      padding: 6px 8px;
-      border-bottom: 1px solid var(--border);
-    }
-
-    select, input, textarea {
-      width: 100%;
-      padding: 5px 7px;
-      border-radius: 4px;
-      border: 1px solid var(--border);
-      background: var(--bg-2);
-      color: var(--text);
-      font-size: 11px;
-      outline: none;
-      font-family: inherit;
-    }
-
-    .list {
-      flex: 1;
-      overflow-y: auto;
-      padding: 6px;
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-
-    .card {
-      cursor: pointer;
-      padding: 7px 9px;
-      border-radius: 5px;
-      border: 1px solid var(--border);
-      background: var(--bg-2);
-    }
-
-    .card.selected { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
-    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
-    .card-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
-    .card-title { font-size: 12px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-    .badge { padding: 1px 5px; border-radius: 3px; background: var(--accent); color: #05070a; font-size: 10px; font-weight: 900; }
-    .card-right { display: flex; align-items: center; gap: 5px; }
-    .card-time { font-size: 10px; color: var(--muted); }
-    .del-btn { cursor: pointer; border: none; background: rgba(255,46,59,0.2); color: #ff6b75; border-radius: 3px; padding: 1px 5px; font-size: 10px; font-weight: 800; }
-    .card-route { margin-top: 4px; font-size: 11px; color: #dbe4ef; }
-    .card-sub { margin-top: 3px; font-size: 9px; color: var(--muted); font-weight: 700; text-transform: uppercase; }
-
-    .map-box { position: relative; width: 100%; height: 100%; background: #05070a; }
-    #map { width: 100%; height: 100%; }
-
-    .hud {
-      position: absolute;
-      bottom: 10px;
-      left: 10px;
-      z-index: 650;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      padding: 6px 10px;
-      border-radius: 5px;
-      background: rgba(11, 15, 22, 0.94);
-      border: 1px solid var(--border-accent);
-      font-size: 10px;
-      max-width: calc(100% - 20px);
-    }
-
-    .hud-deg {
-      min-width: 34px;
-      height: 34px;
+    .az-box {
+      min-width: 42px;
+      height: 42px;
       border-radius: 50%;
-      border: 1px solid var(--accent);
+      border: 1.5px solid var(--accent);
       display: flex;
       align-items: center;
       justify-content: center;
+      font-size: 12px;
       font-weight: 900;
       color: var(--accent);
-      font-size: 10px;
     }
 
-    .hud strong { display: block; font-size: 11px; margin-bottom: 1px; }
-    .hud span { color: var(--muted); }
+    .tel-info { flex: 1; min-width: 0; }
+    .tel-info strong { display: block; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .tel-info span { font-size: 11px; color: var(--muted); }
 
-    .msg {
-      padding: 6px 8px;
-      border-radius: 4px;
+    /* Нижняя выдвижная панель (Bottom Sheet) */
+    .sheet {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 850;
+      background: var(--bg-1);
+      backdrop-filter: blur(14px);
+      border-top: 1px solid var(--border);
+      border-radius: 16px 16px 0 0;
+      display: flex;
+      flex-direction: column;
+      height: 36vh;
+      transition: height 0.22s ease;
+    }
+
+    .sheet.expanded { height: 74vh; }
+    .sheet.collapsed { height: 52px; }
+
+    .sheet-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      cursor: pointer;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 6px;
+    }
+
+    .tab {
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 800;
       background: var(--bg-2);
-      border-left: 2px solid var(--accent);
+      color: var(--muted);
+      border: 1px solid var(--border);
     }
-    .msg-top { display: flex; justify-content: space-between; font-size: 9px; color: var(--muted); font-weight: 700; margin-bottom: 3px; }
-    .msg-body { font-size: 11px; line-height: 1.3; white-space: pre-line; word-break: break-word; }
 
-    .empty { padding: 16px 10px; text-align: center; color: var(--muted); font-size: 11px; border: 1px dashed var(--border); border-radius: 4px; }
+    .tab.active {
+      background: var(--accent);
+      color: #040609;
+      border-color: var(--accent);
+    }
+
+    .sheet-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 8px 10px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .card {
+      padding: 9px 11px;
+      border-radius: 10px;
+      background: var(--bg-2);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .card.selected { border-color: var(--accent); }
+
+    .card-main {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .card-text { min-width: 0; flex: 1; }
+    .card-title { font-size: 13px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+    .cnt { padding: 1px 6px; border-radius: 6px; background: var(--accent); color: #040609; font-size: 11px; font-weight: 900; }
+    .card-route { font-size: 12px; color: #cbd5e1; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .card-meta { font-size: 10px; color: var(--muted); margin-top: 2px; font-weight: 700; }
+
+    .del-x {
+      padding: 5px 8px;
+      border-radius: 8px;
+      background: rgba(255, 46, 59, 0.16);
+      color: #ff6b75;
+      border: none;
+      font-weight: 800;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    .msg-item {
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--bg-2);
+      border-left: 3px solid var(--accent);
+    }
+    .msg-head { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); margin-bottom: 3px; font-weight: 700; }
+    .msg-txt { font-size: 12px; line-height: 1.35; white-space: pre-line; }
+
+    .empty { text-align: center; padding: 20px; color: var(--muted); font-size: 12px; }
     .marker-wrap { background: transparent !important; border: none !important; }
 
-    .pulse-ring {
+    .radar-ring {
       position: absolute;
       inset: -6px;
       border-radius: 50%;
-      border: 2px solid rgba(255, 46, 59, 0.7);
-      animation: radarPulse 1.8s infinite ease-out;
+      border: 2px solid rgba(255, 46, 59, 0.75);
+      animation: ringOut 1.8s infinite ease-out;
       pointer-events: none;
     }
-    @keyframes radarPulse {
+    @keyframes ringOut {
       0% { transform: scale(0.7); opacity: 0.9; }
-      100% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.7); opacity: 0; }
     }
 
     .modal-bg {
@@ -311,301 +284,253 @@
       align-items: center;
       justify-content: center;
       z-index: 1200;
+      padding: 12px;
     }
     .modal-bg.open { display: flex; }
     .modal {
-      width: 360px;
-      max-width: 92vw;
-      background: var(--bg-1);
-      border: 1px solid var(--border-accent);
-      border-radius: 6px;
-      padding: 12px;
+      width: 100%;
+      max-width: 370px;
+      background: #0d121c;
+      border: 1px solid rgba(255,46,59,0.5);
+      border-radius: 14px;
+      padding: 14px;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 9px;
     }
-    .modal-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; font-weight: 800; text-transform: uppercase; }
-    .modal label { display: block; font-size: 10px; color: var(--muted); margin-bottom: 2px; }
-    .modal-foot { display: flex; justify-content: flex-end; gap: 6px; margin-top: 4px; }
-    .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-    .icon-preview-box { display: flex; align-items: center; justify-content: center; padding: 10px; background: var(--bg-0); border: 1px solid var(--border); border-radius: 5px; }
+    .modal-title { font-size: 12px; font-weight: 800; text-transform: uppercase; display: flex; justify-content: space-between; }
+    .modal label { font-size: 11px; color: var(--muted); display: block; margin-bottom: 3px; }
+    .modal input, .modal select, .modal textarea {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #151d2b;
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .modal-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   </style>
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="dot"></div>
-        <span>RADAR ZP</span>
-      </div>
-      <div class="controls">
-        <div class="status-pill" id="conn-status">SYNC...</div>
-        <div class="stat">ЦІЛЕЙ: <strong id="stat-count">0</strong></div>
-        <div class="stat"><strong id="stat-time">--:--:--</strong></div>
-        <button class="btn cyan active" id="btn-rings">КІЛЬЦЯ</button>
-        <button class="btn green" id="btn-pins">ТОЧКИ</button>
-        <button class="btn cyan" id="btn-ruler">ЛІНІЙКА</button>
-        <button class="btn" id="btn-layer">ШАР</button>
-        <button class="btn" id="btn-icons">ІКОНКИ</button>
-        <button class="btn" id="btn-sim">ТЕСТ</button>
-        <button class="btn" id="btn-add">+ ЦІЛЬ</button>
-        <button class="btn" id="btn-sound">ЗВУК</button>
-        <button class="btn active" id="btn-center">ЗП</button>
-      </div>
-    </header>
+  <div id="map"></div>
 
-    <main class="grid">
-      <section class="side left">
-        <div class="side-head">
-          <span>ЦІЛІ (<span id="filtered-count">0</span>)</span>
-          <button class="del-btn" id="btn-clear-all">ОЧИСТИТИ</button>
-        </div>
-        <div class="filters" id="filter-chips">
-          <button class="chip active" data-group="all">УСІ</button>
-          <button class="chip" data-group="uav">БпЛА</button>
-          <button class="chip" data-group="fast">РЕАКТИВ / КАБ / РАКЕТИ</button>
-          <button class="chip" data-group="air">АВІАЦІЯ</button>
-          <button class="chip" data-group="ground">РСЗВ / АРТ</button>
-        </div>
-        <div class="search-row">
-          <select id="type-filter"><option value="all">Усі типи</option></select>
-          <input id="place-search" type="text" placeholder="Пошук..." />
-        </div>
-        <div class="list" id="targets-list"></div>
-      </section>
-
-      <section class="map-box">
-        <div id="map"></div>
-        <div class="hud">
-          <div class="hud-deg" id="hud-deg">ZAP</div>
-          <div>
-            <strong id="hud-title">МОНІТОРИНГ ЗАПОРІЖЖЯ</strong>
-            <span id="hud-sub">Клік по карті — зберегти нову точку • Клік по цілі — курс і ETA</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="side right">
-        <div class="side-head">
-          <span>ЕФІР TG</span>
-          <span id="msg-count">0</span>
-        </div>
-        <div class="list" id="msg-list"></div>
-      </section>
-    </main>
+  <div class="top-hud">
+    <div class="brand">
+      <div class="live-dot" id="live-dot"></div>
+      <span id="status-lbl">SYNC...</span>
+    </div>
+    <div class="hud-actions">
+      <button class="pill cyan active" id="btn-rings">КІЛЬЦЯ</button>
+      <button class="pill" id="btn-layer">ШАР</button>
+      <button class="pill" id="btn-icons">ІКОНКИ</button>
+      <button class="pill" id="btn-sim">ТЕСТ</button>
+      <button class="pill" id="btn-add">+ ЦІЛЬ</button>
+      <button class="pill active" id="btn-zp">ЗП</button>
+    </div>
   </div>
 
-  <!-- Модалка добавления цели -->
-  <div class="modal-bg" id="modal-bg">
+  <div class="telemetry" id="telemetry">
+    <div class="az-box" id="tel-deg">0°</div>
+    <div class="tel-info">
+      <strong id="tel-title">Ціль</strong>
+      <span id="tel-sub">Дистанція та час підльоту</span>
+    </div>
+    <button class="pill" id="tel-close">✕</button>
+  </div>
+
+  <div class="sheet" id="sheet">
+    <div class="sheet-bar" id="sheet-bar">
+      <div class="tabs">
+        <button class="tab active" id="tab-targets">ЦІЛІ (<span id="cnt-targets">0</span>)</button>
+        <button class="tab" id="tab-feed">ЕФІР (<span id="cnt-feed">0</span>)</button>
+      </div>
+      <div style="display:flex;gap:6px;align-items:center;">
+        <button class="del-x" id="btn-clear">ОЧИСТИТИ</button>
+        <button class="pill" id="btn-expand">▲</button>
+      </div>
+    </div>
+    <div class="sheet-body" id="sheet-body"></div>
+  </div>
+
+  <!-- Модалка новой цели -->
+  <div class="modal-bg" id="add-modal">
     <div class="modal">
-      <div class="modal-head"><span>ДОДАТИ ЦІЛЬ</span><button class="chip" id="modal-x">✕</button></div>
+      <div class="modal-title"><span>НОВА ЦІЛЬ</span><span style="cursor:pointer" onclick="closeModals()">✕</span></div>
       <div><label>Тип</label><select id="m-type"></select></div>
       <div><label>Кількість</label><input id="m-count" type="number" min="1" max="50" value="1" /></div>
       <div><label>Звідки</label><input id="m-from" type="text" value="лежине" /></div>
       <div><label>Куди</label><input id="m-to" type="text" value="запоріжжя" /></div>
-      <div class="modal-foot">
-        <button class="btn" id="modal-cancel">ВІДМІНА</button>
-        <button class="btn active" id="modal-ok">ДОДАТИ</button>
+      <div class="modal-btns">
+        <button class="pill" onclick="closeModals()">ВІДМІНА</button>
+        <button class="pill active" id="m-submit">ДОДАТИ</button>
       </div>
     </div>
   </div>
 
-  <!-- Модалка новой точки -->
-  <div class="modal-bg" id="geo-modal-bg">
+  <!-- Модалка симулятора TG -->
+  <div class="modal-bg" id="sim-modal">
     <div class="modal">
-      <div class="modal-head"><span>ЗБЕРЕГТИ ТОЧКУ</span><button class="chip" id="geo-x">✕</button></div>
-      <div><label>Назва населеного пункту</label><input id="geo-name" type="text" placeholder="наприклад: наталівка" /></div>
+      <div class="modal-title"><span>СИМУЛЯТОР ПОВІДОМЛЕННЯ</span><span style="cursor:pointer" onclick="closeModals()">✕</span></div>
+      <div><label>Текст як у Telegram-каналі</label><textarea id="sim-text" rows="3" placeholder="2 шахеди через Комишуваху курсом на Лежине"></textarea></div>
+      <div class="modal-btns">
+        <button class="pill" onclick="closeModals()">ВІДМІНА</button>
+        <button class="pill active" id="sim-submit">ЗАПУСТИТИ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Модалка сохранения точки -->
+  <div class="modal-bg" id="geo-modal">
+    <div class="modal">
+      <div class="modal-title"><span>ДОДАТИ ТОЧКУ НА КАРТІ</span><span style="cursor:pointer" onclick="closeModals()">✕</span></div>
+      <div><label>Назва села / району</label><input id="geo-name" type="text" placeholder="наприклад: наталівка" /></div>
       <div><label>Координати</label><input id="geo-coords" type="text" readonly /></div>
-      <div class="modal-foot">
-        <button class="btn" id="geo-cancel">ВІДМІНА</button>
-        <button class="btn active" id="geo-save">ЗБЕРЕГТИ</button>
+      <div class="modal-btns">
+        <button class="pill" onclick="closeModals()">ВІДМІНА</button>
+        <button class="pill active" id="geo-submit">ЗБЕРЕГТИ</button>
       </div>
     </div>
   </div>
 
-  <!-- Модалка конструктора иконок -->
-  <div class="modal-bg" id="icon-modal-bg">
+  <!-- Модалка настройки иконок -->
+  <div class="modal-bg" id="icon-modal">
     <div class="modal">
-      <div class="modal-head"><span>КОНСТРУКТОР ІКОНОК</span><button class="chip" id="icon-x">✕</button></div>
+      <div class="modal-title"><span>НАЛАШТУВАННЯ ІКОНОК</span><span style="cursor:pointer" onclick="closeModals()">✕</span></div>
       <div><label>Тип цілі</label><select id="ic-type"></select></div>
-      <div class="icon-preview-box" id="ic-preview"></div>
-      <div class="row-2">
-        <div><label>Колір</label><input id="ic-color" type="color" value="#ff2e3b" style="height:30px;padding:1px;" /></div>
-        <div><label>Розмір (px)</label><input id="ic-size" type="number" min="22" max="64" value="36" /></div>
+      <div id="ic-preview" style="display:flex;justify-content:center;padding:10px;background:#05070a;border-radius:8px;"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+        <div><label>Колір</label><input id="ic-color" type="color" value="#ff2e3b" style="height:36px;padding:2px;" /></div>
+        <div><label>Розмір (px)</label><input id="ic-size" type="number" min="24" max="64" value="36" /></div>
       </div>
-      <div><label>Свій SVG або URL картинки</label><textarea id="ic-custom" rows="2" placeholder="<svg>...</svg> або https://..."></textarea></div>
-      <div class="modal-foot">
-        <button class="btn" id="ic-reset">СКИНУТИ</button>
-        <button class="btn active" id="ic-save">ЗБЕРЕГТИ</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- Модалка симулятора -->
-  <div class="modal-bg" id="sim-modal-bg">
-    <div class="modal">
-      <div class="modal-head"><span>ТЕСТ ПОВІДОМЛЕННЯ</span><button class="chip" id="sim-x">✕</button></div>
-      <div><label>Текст повідомлення</label><textarea id="sim-text" rows="3" placeholder="2 шахеди через Комишуваху на Лежине"></textarea></div>
-      <div class="modal-foot">
-        <button class="btn" id="sim-cancel">ВІДМІНА</button>
-        <button class="btn active" id="sim-send">ЗАПУСТИТИ</button>
+      <div><label>Свій SVG або URL PNG</label><textarea id="ic-custom" rows="2" placeholder="<svg>...</svg> або https://..."></textarea></div>
+      <div class="modal-btns">
+        <button class="pill" id="ic-reset">СКИНУТИ</button>
+        <button class="pill active" id="ic-save">ЗБЕРЕГТИ</button>
       </div>
     </div>
   </div>
 
   <script>
-    if (window.Telegram && window.Telegram.WebApp) {
-      window.Telegram.WebApp.ready();
-      window.Telegram.WebApp.expand();
+    const tg = window.Telegram && window.Telegram.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+    }
+    function haptic() {
+      try { if (tg && tg.HapticFeedback) tg.HapticFeedback.impactOccurred('light'); } catch (_) {}
     }
 
     const FIREBASE_DB = 'https://pulse-of-the-sky-zaporizhzhia-default-rtdb.europe-west1.firebasedatabase.app';
     const ZP_CENTER = [47.8388, 35.1396];
 
-    const BUILTIN_LOCATIONS = {
+    const PLACES = {
       "запоріжжя": [47.8388, 35.1396], "зп": [47.8388, 35.1396], "місто": [47.8388, 35.1396],
       "шевчік": [47.8440, 35.2120], "шевчик": [47.8440, 35.2120], "космос": [47.7755, 35.1920],
       "піски": [47.7580, 35.1880], "бабурка": [47.8480, 35.0480], "кічкас": [47.8825, 35.1610],
-      "бородінський": [47.8920, 35.0580], "осипенківський": [47.8780, 35.0420],
-      "дніпрогес": [47.8692, 35.0875], "хортиця": [47.8180, 35.0820], "аеропорт": [47.8669, 35.3156],
+      "бородінський": [47.8920, 35.0580], "дніпрогес": [47.8692, 35.0875], "хортиця": [47.8180, 35.0820],
       "лежине": [47.7215, 35.2545], "наталівка": [47.8325, 35.3490], "балабине": [47.7445, 35.2210],
       "кушугум": [47.6750, 35.2120], "малокатеринівка": [47.6580, 35.2420], "комишуваха": [47.7167, 35.3583],
       "вільнянськ": [47.9430, 35.4320], "новомиколаївка": [47.9760, 35.9080], "степногірськ": [47.5892, 35.3611],
       "василівка": [47.4367, 35.2800], "оріхів": [47.5667, 35.7833], "гуляйполе": [47.6610, 36.2650],
       "пологи": [47.4760, 36.2540], "токмак": [47.2478, 35.7022], "мелітополь": [46.8489, 35.3653],
-      "енергодар": [47.4989, 34.6558], "нікополь": [47.5710, 34.3960], "марганець": [47.6450, 34.6250],
-      "північ": [48.0500, 35.1800], "південь": [47.3800, 35.2500], "схід": [47.7800, 35.9500], "захід": [47.7500, 34.5500]
+      "енергодар": [47.4989, 34.6558], "нікополь": [47.5710, 34.3960], "південь": [47.3800, 35.2500]
     };
 
-    const TYPE_LABELS = {
-      shahed: "Шахед", unknown_uav: "Невідомий БпЛА", banderol: "Бандероль",
-      recon_uav: "Розвідувальний БпЛА", molniya: "БпЛА Молнія", lancet: "Ланцет",
-      fpv: "FPV-дрон", jet_uav: "Реактивний БпЛА", su34: "Су-34", su35: "Су-35",
-      su30: "Су-30", su57: "Су-57", aviation: "Авіація", kab: "КАБ",
-      cruise_missile: "Ракета", ballistic: "Балістика", mlrs: "РСЗВ", artillery: "Артилерія"
-    };
-
-    const DEFAULT_COLORS = {
-      shahed: "#d9b46c", unknown_uav: "#7b8494", banderol: "#c79a63", recon_uav: "#c8d0d8",
-      molniya: "#8fa356", lancet: "#d9c698", fpv: "#9aa3b2", jet_uav: "#ff6b35",
-      su34: "#4aa3b5", su35: "#8b95a3", su30: "#9ea8b6", su57: "#9ca4b0",
-      aviation: "#ff2e3b", kab: "#8c9c54", cruise_missile: "#e2e8f0", ballistic: "#ef4444",
-      mlrs: "#b08d57", artillery: "#94a378"
-    };
-
-    const SPEEDS = {
-      shahed: 195, unknown_uav: 170, banderol: 240, recon_uav: 125, molniya: 135,
-      lancet: 125, fpv: 110, jet_uav: 620, su34: 1150, su35: 1350, su30: 1250,
-      su57: 1450, aviation: 1150, kab: 850, cruise_missile: 850, ballistic: 3200,
-      mlrs: 1500, artillery: 1200
+    const TYPES = {
+      shahed: { name: "Шахед", speed: 195, color: "#d9b46c" },
+      jet_uav: { name: "Реактивний БпЛА", speed: 620, color: "#ff6b35" },
+      kab: { name: "КАБ", speed: 850, color: "#8c9c54" },
+      cruise_missile: { name: "Ракета", speed: 850, color: "#e2e8f0" },
+      ballistic: { name: "Балістика", speed: 3200, color: "#ef4444" },
+      recon_uav: { name: "Розвідник БпЛА", speed: 125, color: "#38bdf8" },
+      fpv: { name: "FPV-дрон", speed: 110, color: "#a855f7" },
+      aviation: { name: "Авіація", speed: 1150, color: "#ff2e3b" },
+      unknown_uav: { name: "Невідомий БпЛА", speed: 170, color: "#94a3b8" }
     };
 
     let customIcons = {};
-    let locationsMap = Object.assign({}, BUILTIN_LOCATIONS);
     try {
-      customIcons = JSON.parse(localStorage.getItem('radar_custom_icons') || '{}');
-      Object.assign(locationsMap, JSON.parse(localStorage.getItem('radar_custom_locs') || '{}'));
+      customIcons = JSON.parse(localStorage.getItem('radar_custom_icons_v2') || '{}');
+      Object.assign(PLACES, JSON.parse(localStorage.getItem('radar_custom_places_v2') || '{}'));
     } catch (_) {}
 
-    let groupFilter = 'all';
-    let typeFilter = 'all';
-    let searchText = '';
-    let selectedId = null;
-    let soundOn = false;
-    let ringsOn = true;
-    let pinsOn = false;
-    let rulerOn = false;
-    let rulerPoints = [];
-    let layerIdx = 0;
-    let knownIds = new Set();
-    let stateData = { targets: [], messages: [], updated: '--:--:--' };
-    let clickedLatLng = null;
-
-    ['m-type', 'ic-type'].forEach(selId => {
-      document.getElementById(selId).innerHTML = Object.entries(TYPE_LABELS)
-        .map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
+    ['m-type', 'ic-type'].forEach(id => {
+      document.getElementById(id).innerHTML = Object.entries(TYPES)
+        .map(([k, v]) => `<option value="${k}">${v.name}</option>`).join('');
     });
-    document.getElementById('type-filter').innerHTML =
-      `<option value="all">Усі типи</option>` +
-      Object.entries(TYPE_LABELS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('');
 
-    const map = L.map('map', { center: ZP_CENTER, zoom: 10 });
-    const baseLayers = [
+    const map = L.map('map', { center: ZP_CENTER, zoom: 10, zoomControl: false });
+    const layers = [
       L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19 }),
       L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18 }),
       L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 18 })
     ];
-    baseLayers[0].addTo(map);
+    layers[0].addTo(map);
 
     const ringsLayer = L.layerGroup().addTo(map);
-    const pinsLayer = L.layerGroup().addTo(map);
-    const rulerLayer = L.layerGroup().addTo(map);
     const targetsLayer = L.layerGroup().addTo(map);
     const markerRefs = new Map();
 
-    function drawZpRings() {
+    let ringsOn = true;
+    let layerIdx = 0;
+    let activeTab = 'targets';
+    let selectedId = null;
+    let stateData = { targets: [], messages: [], updated: '--:--:--' };
+    let clickedCoords = null;
+
+    function drawRings() {
       ringsLayer.clearLayers();
       if (!ringsOn) return;
-      [10000, 25000, 50000].forEach((rad, i) => {
+      [10000, 25000, 50000].forEach((r, idx) => {
         L.circle(ZP_CENTER, {
-          radius: rad, color: i === 0 ? '#ff2e3b' : '#38bdf8',
-          weight: 1, opacity: 0.34, fill: false, dashArray: '4 6'
+          radius: r,
+          color: idx === 0 ? '#ff2e3b' : '#38bdf8',
+          weight: 1,
+          opacity: 0.35,
+          fill: false,
+          dashArray: '4 6'
         }).addTo(ringsLayer);
       });
     }
-    drawZpRings();
+    drawRings();
 
-    function getIconSize(type, overrideSize = null) {
-      if (overrideSize) return overrideSize;
-      return Number((customIcons[type] && customIcons[type].size) || 34);
-    }
-
-    function iconSVG(type, s = null) {
+    function getIconHTML(type, overrideSize = null) {
       const cfg = customIcons[type] || {};
-      const sz = getIconSize(type, s);
+      const sz = overrideSize || Number(cfg.size || 36);
       if (cfg.custom && cfg.custom.trim()) {
         const val = cfg.custom.trim();
         if (val.startsWith('<svg')) return val.replace(/<svg/i, `<svg width="${sz}" height="${sz}"`);
         return `<img src="${val}" style="width:${sz}px;height:${sz}px;object-fit:contain;display:block;" />`;
       }
-      const c = cfg.color || DEFAULT_COLORS[type] || '#9aa3b2';
-      const mapIcons = {
-        shahed: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,6 57,48 41,43 39,56 25,56 23,43 7,48" fill="${c}" stroke="#121417" stroke-width="2.2"/></svg>`,
-        unknown_uav: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,14 58,41 46,45 32,33 18,45 6,41" fill="${c}" stroke="#111418" stroke-width="2.2"/></svg>`,
-        banderol: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="29" y="6" width="6" height="52" rx="2" fill="${c}" stroke="#1b1208" stroke-width="2"/><polygon points="10,27 54,27 51,33 13,33" fill="${c}" stroke="#1b1208" stroke-width="2"/></svg>`,
-        recon_uav: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,12 58,34 54,39 32,24 10,39 6,34" fill="${c}" stroke="#13181e" stroke-width="2"/><rect x="30" y="16" width="4" height="38" rx="1.5" fill="${c}"/></svg>`,
-        molniya: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="13" y="20" width="38" height="6" rx="2" fill="${c}"/><rect x="29" y="8" width="6" height="46" rx="2" fill="${c}"/></svg>`,
-        lancet: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="14,13 21,11 32,26 43,11 50,13 37,32 50,51 43,53 32,38 21,53 14,51 27,32" fill="${c}" stroke="#1b170d" stroke-width="2"/></svg>`,
-        fpv: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><line x1="14" y1="14" x2="50" y2="50" stroke="${c}" stroke-width="3.5"/><line x1="50" y1="14" x2="14" y2="50" stroke="${c}" stroke-width="3.5"/><circle cx="14" cy="14" r="8" fill="none" stroke="${c}" stroke-width="2.2"/><circle cx="50" cy="14" r="8" fill="none" stroke="${c}" stroke-width="2.2"/><circle cx="14" cy="50" r="8" fill="none" stroke="${c}" stroke-width="2.2"/><circle cx="50" cy="50" r="8" fill="none" stroke="${c}" stroke-width="2.2"/></svg>`,
-        jet_uav: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,6 39,24 57,41 41,39 43,54 32,48 21,54 23,39 7,41 25,24" fill="${c}" stroke="#121519" stroke-width="2.2"/></svg>`,
-        su34: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,5 37,21 59,36 59,42 38,38 41,54 32,49 23,54 26,38 5,42 5,36 27,21" fill="${c}" stroke="#0b1d22" stroke-width="2"/></svg>`,
-        su35: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,5 36,20 59,35 59,41 37,37 40,54 32,49 24,54 27,37 5,41 5,35 28,20" fill="${c}" stroke="#12161c" stroke-width="2"/></svg>`,
-        su30: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,5 36,19 59,34 59,40 37,37 40,54 32,49 24,54 27,37 5,40 5,34 28,19" fill="${c}" stroke="#12161c" stroke-width="2"/></svg>`,
-        su57: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,6 42,21 57,35 42,40 39,54 32,49 25,54 22,40 7,35 22,21" fill="${c}" stroke="#13171d" stroke-width="2"/></svg>`,
-        aviation: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,6 37,22 57,36 53,42 37,37 39,53 32,49 25,53 27,37 11,42 7,36 27,22" fill="${c}" stroke="#1e0607" stroke-width="2"/></svg>`,
-        kab: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><path d="M26,10 Q32,4 38,10 L38,48 L26,48 Z" fill="${c}"/><polygon points="10,30 54,26 54,34 10,36" fill="${c}"/></svg>`,
-        cruise_missile: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="28" y="6" width="8" height="46" rx="2.5" fill="${c}"/><polygon points="11,29 53,29 49,36 15,36" fill="${c}"/></svg>`,
-        ballistic: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><path d="M25,18 Q32,4 39,18 L41,50 L23,50 Z" fill="${c}"/></svg>`,
-        mlrs: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="16" y="10" width="32" height="18" rx="2" fill="${c}"/><rect x="14" y="28" width="36" height="26" fill="none" stroke="${c}" stroke-width="2.5"/></svg>`,
-        artillery: `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><rect x="29" y="8" width="6" height="26" rx="1.5" fill="${c}"/><circle cx="32" cy="36" r="6" fill="${c}"/></svg>`
-      };
-      return mapIcons[type] || mapIcons.unknown_uav;
+      const c = cfg.color || (TYPES[type] && TYPES[type].color) || '#94a3b8';
+      if (type === 'aviation' || type === 'jet_uav') {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,5 38,22 58,36 54,42 38,37 40,54 32,49 24,54 26,37 10,42 6,36 26,22" fill="${c}" stroke="#0b0f16" stroke-width="2"/></svg>`;
+      }
+      if (type === 'kab' || type === 'cruise_missile' || type === 'ballistic') {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><path d="M27,10 Q32,3 37,10 L38,48 L26,48 Z" fill="${c}" stroke="#0b0f16" stroke-width="2"/><polygon points="12,30 52,27 52,34 12,36" fill="${c}" stroke="#0b0f16" stroke-width="1.8"/></svg>`;
+      }
+      if (type === 'recon_uav') {
+        return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,12 58,34 54,39 32,24 10,39 6,34" fill="${c}" stroke="#0b0f16" stroke-width="2"/><rect x="30" y="16" width="4" height="38" rx="1.5" fill="${c}"/></svg>`;
+      }
+      return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64"><polygon points="32,6 57,48 41,43 39,56 25,56 23,43 7,48" fill="${c}" stroke="#0b0f16" stroke-width="2.2"/></svg>`;
     }
 
     function distKm(a, b) {
       if (!a || !b) return 0;
-      const r = x => (x * Math.PI) / 180;
-      const dLat = r(b[0] - a[0]);
-      const dLon = r(b[1] - a[1]);
-      const h = Math.sin(dLat / 2) ** 2 + Math.cos(r(a[0])) * Math.cos(r(b[0])) * Math.sin(dLon / 2) ** 2;
+      const rad = x => (x * Math.PI) / 180;
+      const dLat = rad(b[0] - a[0]);
+      const dLon = rad(b[1] - a[1]);
+      const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[0])) * Math.cos(rad(b[0])) * Math.sin(dLon / 2) ** 2;
       return 6371 * 2 * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
     }
 
     function bearing(a, b) {
       if (!a || !b) return 0;
-      const r = x => (x * Math.PI) / 180;
-      const y = Math.sin(r(b[1] - a[1])) * Math.cos(r(b[0]));
-      const x = Math.cos(r(a[0])) * Math.sin(r(b[0])) - Math.sin(r(a[0])) * Math.cos(r(b[0])) * Math.cos(r(b[1] - a[1]));
+      const rad = x => (x * Math.PI) / 180;
+      const y = Math.sin(rad(b[1] - a[1])) * Math.cos(rad(b[0]));
+      const x = Math.cos(rad(a[0])) * Math.sin(rad(b[0])) - Math.sin(rad(a[0])) * Math.cos(rad(b[0])) * Math.cos(rad(b[1] - a[1]));
       return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
     }
 
@@ -616,84 +541,59 @@
       const speed = Number(t.speed || 170);
 
       if (t.orbiting) {
-        const angle = (elapsedSec * 0.25) % (Math.PI * 2);
-        const rDeg = 0.018;
+        const ang = (elapsedSec * 0.25) % (Math.PI * 2);
         return {
-          pos: [t.to_coords[0] + Math.sin(angle) * rDeg, t.to_coords[1] + Math.cos(angle) * (rDeg * 1.4)],
-          deg: Math.round(((angle * 180) / Math.PI + 90) % 360),
+          pos: [t.to_coords[0] + Math.sin(ang) * 0.018, t.to_coords[1] + Math.cos(ang) * 0.025],
+          deg: Math.round(((ang * 180) / Math.PI + 90) % 360),
           predEnd: null
         };
       }
 
-      const hasSegment = Array.isArray(t.from_coords) && t.from_name !== t.to_name && distKm(t.from_coords, t.to_coords) > 0.5;
-      const startPt = hasSegment ? t.from_coords : t.to_coords;
-      const endPt = hasSegment ? t.to_coords : ZP_CENTER;
+      const hasSeg = Array.isArray(t.from_coords) && t.from_name !== t.to_name && distKm(t.from_coords, t.to_coords) > 0.5;
+      const startPt = hasSeg ? t.from_coords : t.to_coords;
+      const endPt = hasSeg ? t.to_coords : ZP_CENTER;
       const totalKm = distKm(startPt, endPt);
       const deg = Math.round(bearing(startPt, endPt));
 
       if (totalKm < 0.5) return { pos: t.to_coords, deg, predEnd: null };
 
       const travelKm = speed * (elapsedSec / 3600);
-      const baseOffset = hasSegment ? 0.45 : 0.0;
-      const frac = Math.min(1.0, baseOffset + (travelKm / totalKm) * (1.0 - baseOffset));
+      const offset = hasSeg ? 0.45 : 0.0;
+      const frac = Math.min(1.05, offset + (travelKm / totalKm) * (1.0 - offset));
       return {
         pos: [
           startPt[0] + (endPt[0] - startPt[0]) * frac,
           startPt[1] + (endPt[1] - startPt[1]) * frac
         ],
         deg,
-        predEnd: hasSegment ? null : ZP_CENTER
+        predEnd: hasSeg ? null : ZP_CENTER
       };
     }
 
-    function matches(t) {
-      const tp = t.type || 'unknown_uav';
-      if (typeFilter !== 'all' && tp !== typeFilter) return false;
-      if (groupFilter === 'uav' && !['shahed', 'unknown_uav', 'banderol', 'recon_uav', 'molniya', 'lancet', 'fpv'].includes(tp)) return false;
-      if (groupFilter === 'fast' && !['jet_uav', 'kab', 'cruise_missile', 'ballistic'].includes(tp)) return false;
-      if (groupFilter === 'air' && !['su34', 'su35', 'su30', 'su57', 'aviation'].includes(tp)) return false;
-      if (groupFilter === 'ground' && !['mlrs', 'artillery'].includes(tp)) return false;
-      if (searchText) {
-        const hay = `${t.name || ''} ${t.from_name || ''} ${t.to_name || ''}`.toLowerCase();
-        if (!hay.includes(searchText)) return false;
-      }
-      return true;
-    }
-
-    function renderPins() {
-      pinsLayer.clearLayers();
-      if (!pinsOn) return;
-      Object.entries(locationsMap).forEach(([name, coords]) => {
-        if (!Array.isArray(coords) || coords.length !== 2) return;
-        const m = L.circleMarker(coords, {
-          radius: 4, color: '#22c55e', fillColor: '#22c55e', fillOpacity: 0.85, weight: 1
-        }).addTo(pinsLayer);
-        m.bindTooltip(name, { direction: 'top' });
-      });
-    }
-
     function selectTarget(t) {
+      haptic();
       selectedId = t.id;
       const kin = getKinematics(t);
       const cur = kin ? kin.pos : t.to_coords;
       const dZp = distKm(cur, ZP_CENTER);
       const spd = Number(t.speed || 170);
-      const eta = spd > 0 ? Math.max(1, Math.round((dZp / spd) * 60)) : 0;
-      document.getElementById('hud-deg').textContent = `${kin ? kin.deg : 0}°`;
-      document.getElementById('hud-title').textContent = `${t.name} ×${t.count || 1} — ${t.from_name} → ${t.to_name}`;
-      document.getElementById('hud-sub').textContent = `До ЗП: ${dZp.toFixed(1)} км • ~${spd} км/г • Підліт: ~${eta} хв`;
+      const etaMin = spd > 0 ? Math.max(1, Math.round((dZp / spd) * 60)) : 0;
+      document.getElementById('tel-deg').textContent = `${kin ? kin.deg : 0}°`;
+      document.getElementById('tel-title').textContent = `${t.name} ×${t.count || 1} (${t.from_name} → ${t.to_name})`;
+      document.getElementById('tel-sub').textContent = `До ЗП: ${dZp.toFixed(1)} км • ~${spd} км/г • Підліт: ~${etaMin} хв`;
+      document.getElementById('telemetry').classList.add('show');
       if (Array.isArray(cur)) map.panTo(cur, { animate: true });
       render();
     }
 
-    async function pushStateToFirebase(newState) {
-      stateData = newState;
+    async function saveCloudState(nextState) {
+      stateData = nextState;
       render();
       try {
         await fetch(`${FIREBASE_DB}/radar.json`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(newState)
+          body: JSON.stringify(nextState)
         });
       } catch (_) {}
     }
@@ -703,62 +603,74 @@
       const msgs = Array.isArray(stateData.messages) ? stateData.messages : [];
       const now = Math.floor(Date.now() / 1000);
 
-      document.getElementById('stat-count').textContent = targets.length;
-      document.getElementById('stat-time').textContent = stateData.updated || '--:--:--';
+      document.getElementById('cnt-targets').textContent = targets.length;
+      document.getElementById('cnt-feed').textContent = msgs.length;
 
-      const list = targets.filter(matches);
-      document.getElementById('filtered-count').textContent = list.length;
-
-      const listEl = document.getElementById('targets-list');
-      if (!list.length) {
-        listEl.innerHTML = `<div class="empty">Немає активних цілей</div>`;
-      } else {
-        listEl.innerHTML = list.map(t => {
-          const sel = t.id === selectedId ? 'selected' : '';
-          const route = t.from_name === t.to_name ? `Точка: ${t.to_name}` : `${t.from_name} → ${t.to_name}`;
-          const age = t.updated_at ? `${Math.max(0, now - Math.floor(t.updated_at))}с` : (t.updated_str || '');
-          return `
-            <div class="card ${sel}" data-id="${t.id}">
-              <div class="card-top">
-                <div class="card-left">
-                  ${iconSVG(t.type, 26)}
-                  <span class="card-title">${t.name}</span>
-                  <span class="badge">×${t.count || 1}</span>
+      const body = document.getElementById('sheet-body');
+      if (activeTab === 'targets') {
+        if (!targets.length) {
+          body.innerHTML = `<div class="empty">Повітряний простір чистий</div>`;
+        } else {
+          body.innerHTML = targets.map(t => {
+            const kin = getKinematics(t);
+            const cur = kin ? kin.pos : t.to_coords;
+            const dZp = distKm(cur, ZP_CENTER);
+            const eta = Math.max(1, Math.round((dZp / Number(t.speed || 170)) * 60));
+            const age = t.updated_at ? `${Math.max(0, now - Math.floor(t.updated_at))}с` : '';
+            const sel = t.id === selectedId ? 'selected' : '';
+            return `
+              <div class="card ${sel}" data-id="${t.id}">
+                <div class="card-main">
+                  ${getIconHTML(t.type, 30)}
+                  <div class="card-text">
+                    <div class="card-title">${t.name} <span class="cnt">×${t.count || 1}</span></div>
+                    <div class="card-route">${t.from_name === t.to_name ? t.to_name : `${t.from_name} → ${t.to_name}`}</div>
+                    <div class="card-meta">До ЗП: ${dZp.toFixed(1)} км • ETA ~${eta} хв • ${age}</div>
+                  </div>
                 </div>
-                <div class="card-right">
-                  <span class="card-time">${age}</span>
-                  <button class="del-btn" data-del="${t.id}">✕</button>
-                </div>
+                <button class="del-x" data-del="${t.id}">✕</button>
               </div>
-              <div class="card-route">${route}</div>
-              <div class="card-sub">~${t.speed || 170} КМ/Г</div>
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
 
-        listEl.querySelectorAll('.card').forEach(el => {
-          el.addEventListener('click', () => {
-            const item = list.find(x => x.id === el.dataset.id);
-            if (item) selectTarget(item);
-          });
-        });
-
-        listEl.querySelectorAll('[data-del]').forEach(btn => {
-          btn.addEventListener('click', e => {
-            e.stopPropagation();
-            const id = btn.dataset.del;
-            const next = Object.assign({}, stateData, {
-              targets: (stateData.targets || []).filter(x => x.id !== id)
+          body.querySelectorAll('.card').forEach(el => {
+            el.addEventListener('click', () => {
+              const found = targets.find(x => x.id === el.dataset.id);
+              if (found) selectTarget(found);
             });
-            pushStateToFirebase(next);
           });
-        });
+          body.querySelectorAll('[data-del]').forEach(btn => {
+            btn.addEventListener('click', e => {
+              e.stopPropagation();
+              haptic();
+              const id = btn.dataset.del;
+              if (selectedId === id) {
+                selectedId = null;
+                document.getElementById('telemetry').classList.remove('show');
+              }
+              saveCloudState(Object.assign({}, stateData, {
+                targets: targets.filter(x => x.id !== id)
+              }));
+            });
+          });
+        }
+      } else {
+        if (!msgs.length) {
+          body.innerHTML = `<div class="empty">Повідомлень поки немає</div>`;
+        } else {
+          body.innerHTML = msgs.map(m => `
+            <div class="msg-item">
+              <div class="msg-head"><span>${m.channel || 'TG'}</span><span>${m.time_str || ''}</span></div>
+              <div class="msg-txt">${(m.text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
+            </div>
+          `).join('');
+        }
       }
 
       targetsLayer.clearLayers();
       markerRefs.clear();
 
-      list.forEach(t => {
+      targets.forEach(t => {
         const kin = getKinematics(t);
         if (!kin) return;
         const sel = t.id === selectedId;
@@ -772,14 +684,14 @@
           L.polyline([t.to_coords, kin.predEnd], { color: '#ff2e3b', weight: 1.8, opacity: 0.45, dashArray: '5 7' }).addTo(targetsLayer);
         }
 
-        const sz = getIconSize(t.type) + (sel ? 8 : 0);
-        const divIcon = L.divIcon({
+        const sz = Number((customIcons[t.type] && customIcons[t.type].size) || 36) + (sel ? 6 : 0);
+        const icon = L.divIcon({
           className: 'marker-wrap',
           html: `
             <div style="position:relative;width:${sz}px;height:${sz}px;">
-              <div class="pulse-ring"></div>
+              <div class="radar-ring"></div>
               <div style="transform: rotate(${kin.deg}deg); filter: drop-shadow(0 0 6px rgba(255,46,59,0.9));">
-                ${iconSVG(t.type, sz)}
+                ${getIconHTML(t.type, sz)}
               </div>
             </div>
           `,
@@ -787,256 +699,127 @@
           iconAnchor: [sz / 2, sz / 2]
         });
 
-        const m = L.marker(kin.pos, { icon: divIcon }).addTo(targetsLayer);
-        m.bindTooltip(`${t.name} ×${t.count || 1} (${t.to_name})`, { direction: 'top', offset: [0, -14] });
+        const m = L.marker(kin.pos, { icon }).addTo(targetsLayer);
         m.on('click', () => selectTarget(t));
         markerRefs.set(t.id, { marker: m, target: t });
       });
-
-      document.getElementById('msg-count').textContent = msgs.length;
-      const msgEl = document.getElementById('msg-list');
-      if (!msgs.length) {
-        msgEl.innerHTML = `<div class="empty">Повідомлень поки немає</div>`;
-      } else {
-        msgEl.innerHTML = msgs.map(m => `
-          <div class="msg">
-            <div class="msg-top"><span>${m.channel || 'TG'}</span><span>${m.time_str || ''}</span></div>
-            <div class="msg-body">${(m.text || '').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</div>
-          </div>
-        `).join('');
-      }
     }
 
-    function animateFrame() {
+    function animate() {
       markerRefs.forEach(({ marker, target }) => {
         const kin = getKinematics(target);
         if (kin && kin.pos) marker.setLatLng(kin.pos);
       });
-      requestAnimationFrame(animateFrame);
+      requestAnimationFrame(animate);
     }
-    requestAnimationFrame(animateFrame);
+    requestAnimationFrame(animate);
 
-    function setConnStatus(ok, label) {
-      const el = document.getElementById('conn-status');
-      el.textContent = label;
-      el.classList.toggle('ok', ok);
+    function setOnline(ok, text) {
+      document.getElementById('live-dot').classList.toggle('ok', ok);
+      document.getElementById('status-lbl').textContent = text;
     }
 
-    async function poll() {
-      // 1. Сначала пробуем локальный Python API (если открыто на ПК), иначе Firebase (для Telegram Mini App)
+    // Реалтайм-поток Firebase (Server-Sent Events) + резервный опрос
+    function startRealtimeSync() {
       try {
-        const res = await fetch('/api/state', { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          setConnStatus(true, 'LOCAL OK');
-          stateData = data;
-          render();
-          return;
-        }
-      } catch (_) {}
-
-      try {
-        const res = await fetch(`${FIREBASE_DB}/radar.json?t=${Date.now()}`, { cache: 'no-store' });
-        if (res.ok) {
-          const data = await res.json();
-          setConnStatus(true, 'CLOUD OK');
-          if (data && typeof data === 'object') {
+        const es = new EventSource(`${FIREBASE_DB}/radar.json`);
+        es.addEventListener('put', e => {
+          const pkt = JSON.parse(e.data);
+          setOnline(true, 'LIVE');
+          if (pkt && pkt.data) {
             stateData = {
-              updated: data.updated || new Date().toTimeString().slice(0, 8),
-              targets: Array.isArray(data.targets) ? data.targets : [],
-              messages: Array.isArray(data.messages) ? data.messages : []
+              updated: pkt.data.updated || '--:--:--',
+              targets: Array.isArray(pkt.data.targets) ? pkt.data.targets : [],
+              messages: Array.isArray(pkt.data.messages) ? pkt.data.messages : []
             };
+            render();
           }
-          render();
-          return;
-        }
+        });
+        es.onerror = () => setOnline(false, 'RECONNECT');
       } catch (_) {}
 
-      setConnStatus(false, 'OFFLINE');
+      setInterval(async () => {
+        try {
+          const r = await fetch(`${FIREBASE_DB}/radar.json?t=${Date.now()}`);
+          if (r.ok) {
+            const d = await r.json();
+            setOnline(true, 'LIVE');
+            if (d) {
+              stateData = {
+                updated: d.updated || '--:--:--',
+                targets: Array.isArray(d.targets) ? d.targets : [],
+                messages: Array.isArray(d.messages) ? d.messages : []
+              };
+              render();
+            }
+          }
+        } catch (_) {}
+      }, 4000);
     }
 
-    // Локальный парсер для кнопки ТЕСТ прямо в Telegram Mini App
-    function parseAndSpawnLocal(text) {
-      const low = text.toLowerCase();
-      let tKey = 'unknown_uav';
-      if (low.includes('шахед') || low.includes('герань')) tKey = 'shahed';
-      else if (low.includes('реактив')) tKey = 'jet_uav';
-      else if (low.includes('каб')) tKey = 'kab';
-      else if (low.includes('ракет')) tKey = 'cruise_missile';
-      else if (low.includes('баліст')) tKey = 'ballistic';
-      else if (low.includes('розвід') || low.includes('орлан')) tKey = 'recon_uav';
-      else if (low.includes('fpv') || low.includes('фпв')) tKey = 'fpv';
-
-      const found = [];
-      Object.keys(locationsMap).sort((a, b) => b.length - a.length).forEach(k => {
-        const idx = low.indexOf(k);
-        if (idx !== -1) found.push({ idx, name: k, coords: locationsMap[k] });
-      });
-      found.sort((a, b) => a.idx - b.idx);
-      const fromPt = found[0] || { name: 'південь', coords: locationsMap['південь'] };
-      const toPt = found[1] || found[0] || { name: 'запоріжжя', coords: ZP_CENTER };
-      const mCnt = low.match(/\b(\d{1,2})\b/);
-      const count = mCnt ? Number(mCnt[1]) : 1;
-      const nowSec = Math.floor(Date.now() / 1000);
-      const nowStr = new Date().toTimeString().slice(0, 8);
-
-      const newTarget = {
-        id: `tg_${Date.now()}`,
-        type: tKey,
-        name: TYPE_LABELS[tKey],
-        count,
-        speed: SPEEDS[tKey] || 170,
-        from_name: fromPt.name,
-        from_coords: fromPt.coords,
-        to_name: toPt.name,
-        to_coords: toPt.coords,
-        route_points: [
-          { name: fromPt.name, coords: fromPt.coords },
-          { name: toPt.name, coords: toPt.coords }
-        ],
-        updated_at: nowSec,
-        updated_str: nowStr
-      };
-
-      const next = {
-        updated: nowStr,
-        targets: [newTarget].concat(stateData.targets || []),
-        messages: [{ id: `m_${Date.now()}`, channel: 'ТЕСТ TG', text, time_str: nowStr }].concat(stateData.messages || [])
-      };
-      pushStateToFirebase(next);
+    function closeModals() {
+      document.querySelectorAll('.modal-bg').forEach(m => m.classList.remove('open'));
     }
 
-    document.querySelectorAll('#filter-chips .chip').forEach(b => {
-      b.addEventListener('click', () => {
-        document.querySelectorAll('#filter-chips .chip').forEach(x => x.classList.remove('active'));
-        b.classList.add('active');
-        groupFilter = b.dataset.group;
-        render();
-      });
-    });
-
-    document.getElementById('type-filter').addEventListener('change', e => { typeFilter = e.target.value; render(); });
-    document.getElementById('place-search').addEventListener('input', e => { searchText = e.target.value.trim().toLowerCase(); render(); });
-    document.getElementById('btn-rings').addEventListener('click', e => { ringsOn = !ringsOn; e.target.classList.toggle('active', ringsOn); drawZpRings(); });
-    document.getElementById('btn-pins').addEventListener('click', e => { pinsOn = !pinsOn; e.target.classList.toggle('active', pinsOn); renderPins(); });
-    document.getElementById('btn-ruler').addEventListener('click', e => {
-      rulerOn = !rulerOn; rulerPoints = []; rulerLayer.clearLayers();
-      e.target.classList.toggle('active', rulerOn);
+    document.getElementById('btn-rings').addEventListener('click', e => {
+      haptic(); ringsOn = !ringsOn; e.target.classList.toggle('active', ringsOn); drawRings();
     });
     document.getElementById('btn-layer').addEventListener('click', () => {
-      map.removeLayer(baseLayers[layerIdx]);
-      layerIdx = (layerIdx + 1) % baseLayers.length;
-      baseLayers[layerIdx].addTo(map);
+      haptic(); map.removeLayer(layers[layerIdx]); layerIdx = (layerIdx + 1) % layers.length; layers[layerIdx].addTo(map);
     });
-    document.getElementById('btn-sound').addEventListener('click', e => { soundOn = !soundOn; e.target.classList.toggle('active', soundOn); });
-    document.getElementById('btn-center').addEventListener('click', () => { selectedId = null; map.setView(ZP_CENTER, 10); render(); });
-    document.getElementById('btn-clear-all').addEventListener('click', () => {
-      pushStateToFirebase(Object.assign({}, stateData, { targets: [] }));
+    document.getElementById('btn-zp').addEventListener('click', () => {
+      haptic(); selectedId = null; document.getElementById('telemetry').classList.remove('show'); map.setView(ZP_CENTER, 10, { animate: true }); render();
     });
-
-    map.on('click', e => {
-      if (rulerOn) {
-        rulerPoints.push([e.latlng.lat, e.latlng.lng]);
-        if (rulerPoints.length > 2) { rulerPoints = [[e.latlng.lat, e.latlng.lng]]; rulerLayer.clearLayers(); }
-        L.circleMarker([e.latlng.lat, e.latlng.lng], { radius: 4, color: '#38bdf8' }).addTo(rulerLayer);
-        if (rulerPoints.length === 2) {
-          L.polyline(rulerPoints, { color: '#38bdf8', weight: 2.5, dashArray: '5 5' }).addTo(rulerLayer);
-          const km = distKm(rulerPoints[0], rulerPoints[1]);
-          document.getElementById('hud-title').textContent = `ДИСТАНЦІЯ: ${km.toFixed(1)} км`;
-          document.getElementById('hud-sub').textContent = `Шахед: ~${Math.max(1, Math.round((km / 195) * 60))} хв • Реактив: ~${Math.max(1, Math.round((km / 620) * 60))} хв`;
-        }
-        return;
-      }
-      clickedLatLng = [Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5))];
-      document.getElementById('geo-name').value = '';
-      document.getElementById('geo-coords').value = `${clickedLatLng[0]}, ${clickedLatLng[1]}`;
-      document.getElementById('geo-modal-bg').classList.add('open');
+    document.getElementById('tel-close').addEventListener('click', () => {
+      selectedId = null; document.getElementById('telemetry').classList.remove('show'); render();
     });
 
-    document.getElementById('geo-x').addEventListener('click', () => document.getElementById('geo-modal-bg').classList.remove('open'));
-    document.getElementById('geo-cancel').addEventListener('click', () => document.getElementById('geo-modal-bg').classList.remove('open'));
-    document.getElementById('geo-save').addEventListener('click', () => {
-      const name = document.getElementById('geo-name').value.trim().toLowerCase();
-      if (name && clickedLatLng) {
-        locationsMap[name] = clickedLatLng;
-        const saved = JSON.parse(localStorage.getItem('radar_custom_locs') || '{}');
-        saved[name] = clickedLatLng;
-        localStorage.setItem('radar_custom_locs', JSON.stringify(saved));
-        renderPins();
-      }
-      document.getElementById('geo-modal-bg').classList.remove('open');
+    document.getElementById('tab-targets').addEventListener('click', e => {
+      e.stopPropagation(); haptic(); activeTab = 'targets';
+      document.getElementById('tab-targets').classList.add('active');
+      document.getElementById('tab-feed').classList.remove('active');
+      render();
+    });
+    document.getElementById('tab-feed').addEventListener('click', e => {
+      e.stopPropagation(); haptic(); activeTab = 'feed';
+      document.getElementById('tab-feed').classList.add('active');
+      document.getElementById('tab-targets').classList.remove('active');
+      render();
     });
 
-    const iconModal = document.getElementById('icon-modal-bg');
-    function updateIconPreview() {
-      const tp = document.getElementById('ic-type').value;
-      const tmp = {
-        color: document.getElementById('ic-color').value,
-        size: Number(document.getElementById('ic-size').value || 36),
-        custom: document.getElementById('ic-custom').value
-      };
-      const prev = customIcons[tp];
-      customIcons[tp] = tmp;
-      document.getElementById('ic-preview').innerHTML = iconSVG(tp, tmp.size);
-      if (prev) customIcons[tp] = prev; else delete customIcons[tp];
-    }
-    function loadIconEditor(tp) {
-      const cfg = customIcons[tp] || {};
-      document.getElementById('ic-color').value = cfg.color || DEFAULT_COLORS[tp] || '#ff2e3b';
-      document.getElementById('ic-size').value = cfg.size || 34;
-      document.getElementById('ic-custom').value = cfg.custom || '';
-      updateIconPreview();
-    }
-    document.getElementById('btn-icons').addEventListener('click', () => { loadIconEditor(document.getElementById('ic-type').value); iconModal.classList.add('open'); });
-    document.getElementById('icon-x').addEventListener('click', () => iconModal.classList.remove('open'));
-    document.getElementById('ic-type').addEventListener('change', e => loadIconEditor(e.target.value));
-    ['ic-color', 'ic-size', 'ic-custom'].forEach(id => document.getElementById(id).addEventListener('input', updateIconPreview));
-    document.getElementById('ic-reset').addEventListener('click', () => {
-      const tp = document.getElementById('ic-type').value;
-      delete customIcons[tp];
-      localStorage.setItem('radar_custom_icons', JSON.stringify(customIcons));
-      loadIconEditor(tp); render();
-    });
-    document.getElementById('ic-save').addEventListener('click', () => {
-      const tp = document.getElementById('ic-type').value;
-      customIcons[tp] = {
-        color: document.getElementById('ic-color').value,
-        size: Number(document.getElementById('ic-size').value || 34),
-        custom: document.getElementById('ic-custom').value.trim()
-      };
-      localStorage.setItem('radar_custom_icons', JSON.stringify(customIcons));
-      iconModal.classList.remove('open'); render();
+    const sheet = document.getElementById('sheet');
+    document.getElementById('btn-expand').addEventListener('click', e => {
+      e.stopPropagation(); haptic();
+      sheet.classList.toggle('expanded');
+      e.target.textContent = sheet.classList.contains('expanded') ? '▼' : '▲';
     });
 
-    document.getElementById('btn-sim').addEventListener('click', () => document.getElementById('sim-modal-bg').classList.add('open'));
-    document.getElementById('sim-x').addEventListener('click', () => document.getElementById('sim-modal-bg').classList.remove('open'));
-    document.getElementById('sim-cancel').addEventListener('click', () => document.getElementById('sim-modal-bg').classList.remove('open'));
-    document.getElementById('sim-send').addEventListener('click', () => {
-      const text = document.getElementById('sim-text').value.trim();
-      if (text) parseAndSpawnLocal(text);
-      document.getElementById('sim-modal-bg').classList.remove('open');
+    document.getElementById('btn-clear').addEventListener('click', e => {
+      e.stopPropagation(); haptic();
+      selectedId = null;
+      document.getElementById('telemetry').classList.remove('show');
+      saveCloudState(Object.assign({}, stateData, { targets: [] }));
     });
 
-    document.getElementById('btn-add').addEventListener('click', () => document.getElementById('modal-bg').classList.add('open'));
-    document.getElementById('modal-x').addEventListener('click', () => document.getElementById('modal-bg').classList.remove('open'));
-    document.getElementById('modal-cancel').addEventListener('click', () => document.getElementById('modal-bg').classList.remove('open'));
-    document.getElementById('modal-ok').addEventListener('click', () => {
+    document.getElementById('btn-add').addEventListener('click', () => { haptic(); document.getElementById('add-modal').classList.add('open'); });
+    document.getElementById('m-submit').addEventListener('click', () => {
+      haptic();
       const tp = document.getElementById('m-type').value;
-      const count = Number(document.getElementById('m-count').value || 1);
+      const cnt = Math.max(1, Number(document.getElementById('m-count').value || 1));
       const fName = document.getElementById('m-from').value.trim().toLowerCase() || 'південь';
       const tName = document.getElementById('m-to').value.trim().toLowerCase() || 'запоріжжя';
-      const fCoords = locationsMap[fName] || locationsMap['південь'];
-      const tCoords = locationsMap[tName] || ZP_CENTER;
+      const fCoords = PLACES[fName] || PLACES['південь'];
+      const tCoords = PLACES[tName] || ZP_CENTER;
       const nowSec = Math.floor(Date.now() / 1000);
       const nowStr = new Date().toTimeString().slice(0, 8);
-      const next = Object.assign({}, stateData, {
+      saveCloudState(Object.assign({}, stateData, {
         updated: nowStr,
         targets: [{
-          id: `manual_${Date.now()}`,
+          id: `t_${Date.now()}`,
           type: tp,
-          name: TYPE_LABELS[tp],
-          count,
-          speed: SPEEDS[tp] || 170,
+          name: TYPES[tp].name,
+          count: cnt,
+          speed: TYPES[tp].speed,
           from_name: fName,
           from_coords: fCoords,
           to_name: tName,
@@ -1045,14 +828,122 @@
           updated_at: nowSec,
           updated_str: nowStr
         }].concat(stateData.targets || [])
-      });
-      pushStateToFirebase(next);
-      document.getElementById('modal-bg').classList.remove('open');
+      }));
+      closeModals();
+    });
+
+    document.getElementById('btn-sim').addEventListener('click', () => { haptic(); document.getElementById('sim-modal').classList.add('open'); });
+    document.getElementById('sim-submit').addEventListener('click', () => {
+      haptic();
+      const text = document.getElementById('sim-text').value.trim();
+      if (text) {
+        const low = text.toLowerCase();
+        let tp = 'unknown_uav';
+        if (low.includes('шахед') || low.includes('герань')) tp = 'shahed';
+        else if (low.includes('реактив')) tp = 'jet_uav';
+        else if (low.includes('каб')) tp = 'kab';
+        else if (low.includes('ракет')) tp = 'cruise_missile';
+        else if (low.includes('баліст')) tp = 'ballistic';
+        else if (low.includes('розвід')) tp = 'recon_uav';
+        else if (low.includes('fpv') || low.includes('фпв')) tp = 'fpv';
+
+        const found = [];
+        Object.keys(PLACES).sort((a, b) => b.length - a.length).forEach(k => {
+          const idx = low.indexOf(k);
+          if (idx !== -1) found.push({ idx, name: k, coords: PLACES[k] });
+        });
+        found.sort((a, b) => a.idx - b.idx);
+        const fPt = found[0] || { name: 'південь', coords: PLACES['південь'] };
+        const tPt = found[1] || found[0] || { name: 'запоріжжя', coords: ZP_CENTER };
+        const mCnt = low.match(/\b(\d{1,2})\b/);
+        const cnt = mCnt ? Number(mCnt[1]) : 1;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const nowStr = new Date().toTimeString().slice(0, 8);
+
+        saveCloudState({
+          updated: nowStr,
+          targets: [{
+            id: `sim_${Date.now()}`,
+            type: tp,
+            name: TYPES[tp].name,
+            count: cnt,
+            speed: TYPES[tp].speed,
+            from_name: fPt.name,
+            from_coords: fPt.coords,
+            to_name: tPt.name,
+            to_coords: tPt.coords,
+            route_points: [{ name: fPt.name, coords: fPt.coords }, { name: tPt.name, coords: tPt.coords }],
+            updated_at: nowSec,
+            updated_str: nowStr
+          }].concat(stateData.targets || []),
+          messages: [{ id: `m_${Date.now()}`, channel: 'ТЕСТ', text, time_str: nowStr }].concat(stateData.messages || [])
+        });
+      }
+      closeModals();
+    });
+
+    map.on('click', e => {
+      clickedCoords = [Number(e.latlng.lat.toFixed(5)), Number(e.latlng.lng.toFixed(5))];
+      document.getElementById('geo-name').value = '';
+      document.getElementById('geo-coords').value = `${clickedCoords[0]}, ${clickedCoords[1]}`;
+      document.getElementById('geo-modal').classList.add('open');
+    });
+
+    document.getElementById('geo-submit').addEventListener('click', () => {
+      const name = document.getElementById('geo-name').value.trim().toLowerCase();
+      if (name && clickedCoords) {
+        PLACES[name] = clickedCoords;
+        const saved = JSON.parse(localStorage.getItem('radar_custom_places_v2') || '{}');
+        saved[name] = clickedCoords;
+        localStorage.setItem('radar_custom_places_v2', JSON.stringify(saved));
+      }
+      closeModals();
+    });
+
+    function refreshIconPreview() {
+      const tp = document.getElementById('ic-type').value;
+      const tmp = {
+        color: document.getElementById('ic-color').value,
+        size: Number(document.getElementById('ic-size').value || 36),
+        custom: document.getElementById('ic-custom').value
+      };
+      const prev = customIcons[tp];
+      customIcons[tp] = tmp;
+      document.getElementById('ic-preview').innerHTML = getIconHTML(tp, tmp.size);
+      if (prev) customIcons[tp] = prev; else delete customIcons[tp];
+    }
+
+    document.getElementById('btn-icons').addEventListener('click', () => {
+      haptic();
+      const tp = document.getElementById('ic-type').value;
+      const cfg = customIcons[tp] || {};
+      document.getElementById('ic-color').value = cfg.color || TYPES[tp].color;
+      document.getElementById('ic-size').value = cfg.size || 36;
+      document.getElementById('ic-custom').value = cfg.custom || '';
+      refreshIconPreview();
+      document.getElementById('icon-modal').classList.add('open');
+    });
+    document.getElementById('ic-type').addEventListener('change', () => document.getElementById('btn-icons').click());
+    ['ic-color', 'ic-size', 'ic-custom'].forEach(id => document.getElementById(id).addEventListener('input', refreshIconPreview));
+    document.getElementById('ic-reset').addEventListener('click', () => {
+      const tp = document.getElementById('ic-type').value;
+      delete customIcons[tp];
+      localStorage.setItem('radar_custom_icons_v2', JSON.stringify(customIcons));
+      refreshIconPreview(); render();
+    });
+    document.getElementById('ic-save').addEventListener('click', () => {
+      const tp = document.getElementById('ic-type').value;
+      customIcons[tp] = {
+        color: document.getElementById('ic-color').value,
+        size: Number(document.getElementById('ic-size').value || 36),
+        custom: document.getElementById('ic-custom').value.trim()
+      };
+      localStorage.setItem('radar_custom_icons_v2', JSON.stringify(customIcons));
+      closeModals(); render();
     });
 
     render();
-    poll();
-    setInterval(poll, 3000);
+    startRealtimeSync();
   </script>
 </body>
 </html>
