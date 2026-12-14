@@ -414,7 +414,8 @@
       { name: "Хортиця", coords: [47.8180, 35.0820], tier: 3 },
       { name: "Аеропорт", coords: [47.8669, 35.3156], tier: 3 },
       { name: "Наталівка", coords: [47.8325, 35.3490], tier: 3 },
-      { name: "Лежине", coords: [47.7215, 35.2545], tier: 3 }
+      { name: "Лежине", coords: [47.7215, 35.2545], tier: 3 },
+      { name: "Малишівка", coords: [47.9280, 35.0120], tier: 3 }
     ];
 
     const THREAT_SPECS = {
@@ -425,7 +426,7 @@
       molniya: { name: "БпЛА Молнія", speed: 135, alt: "150–500 м", color: "#a3e635" },
       lancet: { name: "Ланцет", speed: 125, alt: "100–400 м", color: "#eab308" },
       fpv: { name: "FPV-дрон", speed: 110, alt: "30–180 м", color: "#c084fc" },
-      jet_uav: { name: "Реактивний БпЛА", speed: 650, alt: "1500–3500 м", color: "#ff2e3b" },
+      jet_uav: { name: "Реактивний БпЛА", speed: 650, alt: "1500–5000 м", color: "#ff2e3b" },
       su34: { name: "Су-34", speed: 1150, alt: "7000–10000 м", color: "#06b6d4" },
       su35: { name: "Су-35", speed: 1350, alt: "8000–11000 м", color: "#3b82f6" },
       su30: { name: "Су-30", speed: 1250, alt: "7500–10500 м", color: "#60a5fa" },
@@ -554,7 +555,6 @@
       return (current + diff * factor + 360) % 360;
     }
 
-    // Непрерывное движение: цель летит к точке назначения, а после её пролёта продолжает движение по курсу
     function getTargetKinematics(t) {
       if (!Array.isArray(t.to_coords) || t.to_coords.length !== 2) return null;
       const nowSec = Date.now() / 1000;
@@ -576,7 +576,7 @@
       const deg = Number.isFinite(t.heading) ? t.heading : bearing(startPt, endPt);
 
       const travelKm = speed * (elapsedSec / 3600);
-      const frac = Math.min(1.35, Math.max(0.08, travelKm / totalKm));
+      const frac = Math.min(2.5, Math.max(0.05, travelKm / totalKm));
       return {
         pos: [
           startPt[0] + (endPt[0] - startPt[0]) * frac,
@@ -631,7 +631,7 @@
       let changed = false;
       const nextSigs = new Map();
       targets.forEach(t => {
-        const sig = `${t.id}_${t.to_name}_${t.updated_at}`;
+        const sig = `${t.id}_${t.to_name}_${t.alt}_${t.updated_at}`;
         nextSigs.set(t.id, sig);
         if (knownSignatures.get(t.id) !== sig) changed = true;
       });
@@ -745,9 +745,11 @@
             }));
           }
           if (sel) {
+            const spec = THREAT_SPECS[t.type] || THREAT_SPECS.unknown_uav;
             document.getElementById('hud-deg').textContent = `${kin.deg}°`;
             document.getElementById('hud-dir').textContent = degToCompass(kin.deg);
             document.getElementById('hud-route').textContent = `${t.from_name} → ${t.to_name}`;
+            document.getElementById('hud-specs').textContent = `Швидкість: ~${t.speed || spec.speed} км/год • Висота: ${t.alt || spec.alt}`;
           }
         }
       });
