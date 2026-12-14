@@ -14,6 +14,7 @@
       --accent: #ff2e3b;
       --amber: #f59e0b;
       --green: #22c55e;
+      --blue: #38bdf8;
       --border: rgba(255, 255, 255, 0.12);
       --text: #f8fafc;
       --muted: #94a3b8;
@@ -136,6 +137,12 @@
       color: #05070a;
     }
 
+    .nav-btn.geo-on {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--blue);
+      color: #7dd3fc;
+    }
+
     .drawer {
       position: fixed;
       top: 68px;
@@ -215,7 +222,7 @@
       bottom: 14px;
       left: 10px;
       right: 10px;
-      max-width: 440px;
+      max-width: 450px;
       z-index: 860;
       display: none;
       align-items: center;
@@ -302,6 +309,15 @@
       box-shadow: 0 0 12px #ff2e3b, 0 0 4px #000;
     }
 
+    .user-beacon {
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      border: 3px solid #ffffff;
+      box-shadow: 0 0 14px #38bdf8;
+    }
+
     .empty { text-align: center; padding: 20px; color: var(--muted); font-size: 12px; }
   </style>
 </head>
@@ -327,6 +343,7 @@
     </div>
 
     <div class="nav-actions">
+      <button class="nav-btn" id="btn-geo" title="Моя геопозиція">📍</button>
       <button class="nav-btn" id="btn-feed">Стрічка (<span id="feed-num">0</span>)</button>
       <button class="nav-btn" id="btn-targets">Цілі</button>
       <button class="nav-btn" id="btn-settings">Налаштування</button>
@@ -415,19 +432,20 @@
       { name: "Пологи", coords: [47.4760, 36.2540], tier: 2 },
       { name: "Токмак", coords: [47.2478, 35.7022], tier: 2 },
 
+      { name: "Шевчик", coords: [47.8445, 35.2140], tier: 3 },
+      { name: "Космос", coords: [47.7755, 35.1920], tier: 3 },
+      { name: "Піски", coords: [47.7580, 35.1880], tier: 3 },
+      { name: "Бабурка", coords: [47.8480, 35.0480], tier: 3 },
+      { name: "Кічкас", coords: [47.8825, 35.1610], tier: 3 },
+      { name: "Бородок", coords: [47.8920, 35.0580], tier: 3 },
       { name: "Українка", coords: [47.8950, 35.3650], tier: 3 },
       { name: "Спасівка", coords: [47.9180, 35.4750], tier: 3 },
       { name: "Матвіївка", coords: [47.8860, 35.3240], tier: 3 },
-      { name: "Люцерна", coords: [47.9120, 35.3720], tier: 3 },
-      { name: "Михайлівка", coords: [47.9540, 35.2580], tier: 3 },
-      { name: "Кам'яне", coords: [47.8650, 35.4450], tier: 3 },
       { name: "Степне", coords: [47.7950, 35.3080], tier: 3 },
       { name: "Лежине", coords: [47.7215, 35.2545], tier: 3 },
       { name: "Балабине", coords: [47.7445, 35.2210], tier: 3 },
       { name: "Кушугум", coords: [47.6750, 35.2120], tier: 3 },
       { name: "Нижня Хортиця", coords: [47.7680, 35.0720], tier: 3 },
-      { name: "Відрадне", coords: [47.9450, 35.0580], tier: 3 },
-      { name: "Августинівка", coords: [48.0320, 35.0480], tier: 3 },
       { name: "ДніпроГЕС", coords: [47.8692, 35.0875], tier: 3 },
       { name: "Малишівка", coords: [47.9280, 35.0120], tier: 3 }
     ];
@@ -479,7 +497,7 @@
       return `<svg width="${sz}" height="${sz}" viewBox="0 0 64 64">${ring}${shapes[type] || shapes.unknown_uav}</svg>`;
     }
 
-    const map = L.map('map', { center: ZP_CENTER, zoom: 10, zoomControl: false });
+    const map = L.map('map', { center: ZP_CENTER, zoom: 11, zoomControl: false });
 
     const TILE_LAYERS = {
       radar: L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', { maxZoom: 19, className: 'radar-tiles' }),
@@ -495,6 +513,7 @@
     TILE_LAYERS.radar.addTo(map);
 
     const labelsLayer = L.layerGroup().addTo(map);
+    const geoLayer = L.layerGroup().addTo(map);
     const bridgesLayer = L.layerGroup().addTo(map);
     const linesLayer = L.layerGroup().addTo(map);
     const targetsLayer = L.layerGroup().addTo(map);
@@ -503,6 +522,7 @@
     let soundEnabled = false;
     let showTargetCaptions = true;
     let selectedId = null;
+    let userCoords = null;
     let knownSignatures = new Map();
     let stateData = { targets: [], bridges: [], messages: [] };
 
@@ -569,7 +589,16 @@
       return (current + diff * factor + 360) % 360;
     }
 
-    function getTargetKinematics(t) {
+    function formatETA(pos, speedKmh) {
+      const refPt = userCoords || ZP_CENTER;
+      const refName = userCoords ? 'вас' : 'Запоріжжя';
+      const d = distKm(pos, refPt);
+      if (d < 1.2) return `над ${refName}`;
+      const mins = Math.max(1, Math.round((d / Math.max(80, speedKmh)) * 60));
+      return `${d.toFixed(1)} км до ${refName} (~${mins} хв)`;
+    }
+
+    function getTargetKinematics(t, overlapIndex = 0, overlapTotal = 1) {
       if (!Array.isArray(t.to_coords) || t.to_coords.length !== 2) return null;
       const nowSec = Date.now() / 1000;
       const elapsedSec = Math.max(0, nowSec - Number(t.updated_at || nowSec));
@@ -578,7 +607,7 @@
       if (t.orbiting) {
         const ang = (elapsedSec * 0.25) % (Math.PI * 2);
         return {
-          pos: [t.to_coords[0] + Math.sin(ang) * 0.015, t.to_coords[1] + Math.cos(ang) * 0.021],
+          pos: [t.to_coords[0] + Math.sin(ang) * 0.012, t.to_coords[1] + Math.cos(ang) * 0.017],
           deg: Math.round(((ang * 180) / Math.PI + 90) % 360),
           startPt: t.from_coords
         };
@@ -586,19 +615,23 @@
 
       const startPt = Array.isArray(t.from_coords) ? t.from_coords : t.to_coords;
       const endPt = t.to_coords;
-      const totalKm = Math.max(1.0, distKm(startPt, endPt));
+      const totalKm = Math.max(0.5, distKm(startPt, endPt));
       const deg = Number.isFinite(t.heading) ? t.heading : bearing(startPt, endPt);
 
       const travelKm = speed * (elapsedSec / 3600);
-      const frac = Math.min(2.2, Math.max(0.18, travelKm / totalKm));
-      return {
-        pos: [
-          startPt[0] + (endPt[0] - startPt[0]) * frac,
-          startPt[1] + (endPt[1] - startPt[1]) * frac
-        ],
-        deg,
-        startPt
-      };
+      const frac = Math.min(1.0, Math.max(0.15, travelKm / totalKm));
+
+      let lat = startPt[0] + (endPt[0] - startPt[0]) * frac;
+      let lng = startPt[1] + (endPt[1] - startPt[1]) * frac;
+
+      // Анти-наложение (Spiderfy): разводим близкие цели по кругу на ~350 м
+      if (overlapTotal > 1) {
+        const spreadAng = (overlapIndex / overlapTotal) * Math.PI * 2;
+        lat += Math.sin(spreadAng) * 0.0032;
+        lng += Math.cos(spreadAng) * 0.0045;
+      }
+
+      return { pos: [lat, lng], deg, startPt };
     }
 
     function buildMarkerHTML(t, sz, deg) {
@@ -622,24 +655,32 @@
       `;
     }
 
+    function updateHUD(t, kin) {
+      if (!t || !kin) return;
+      const spec = THREAT_SPECS[t.type] || THREAT_SPECS.unknown_uav;
+      const spd = t.speed || spec.speed;
+      document.getElementById('hud-deg').textContent = `${kin.deg}°`;
+      document.getElementById('hud-dir').textContent = degToCompass(kin.deg);
+      document.getElementById('hud-title').textContent = `#${t.num || 1} ${t.name} ×${t.count || 1}`;
+      document.getElementById('hud-route').textContent = `${t.from_name} → ${t.to_name}`;
+      document.getElementById('hud-specs').textContent = `~${spd} км/год • ${t.alt || spec.alt} • ${formatETA(kin.pos, spd)}`;
+    }
+
     function selectTarget(t) {
       selectedId = t.id;
       const kin = getTargetKinematics(t);
       const cur = kin ? kin.pos : t.from_coords;
-      const deg = kin ? kin.deg : 0;
-      const spec = THREAT_SPECS[t.type] || THREAT_SPECS.unknown_uav;
-      document.getElementById('hud-deg').textContent = `${deg}°`;
-      document.getElementById('hud-dir').textContent = degToCompass(deg);
-      document.getElementById('hud-title').textContent = `#${t.num || 1} ${t.name} ×${t.count || 1}`;
-      document.getElementById('hud-route').textContent = `${t.from_name} → ${t.to_name}`;
-      document.getElementById('hud-specs').textContent = `Швидкість: ~${t.speed || spec.speed} км/год • Висота: ${t.alt || spec.alt}`;
+      updateHUD(t, kin);
       document.getElementById('hud-card').classList.add('show');
       if (Array.isArray(cur)) map.panTo(cur, { animate: true });
       render();
     }
 
     function render() {
-      const targets = Array.isArray(stateData.targets) ? stateData.targets : [];
+      const nowSec = Date.now() / 1000;
+      const rawTargets = Array.isArray(stateData.targets) ? stateData.targets : [];
+      // Локальная фильтрация просроченных по TTL целей без ожидания сервера
+      const targets = rawTargets.filter(t => (nowSec - Number(t.updated_at || nowSec)) <= Number(t.ttl || 600));
       const bridges = Array.isArray(stateData.bridges) ? stateData.bridges : [];
       const msgs = Array.isArray(stateData.messages) ? stateData.messages : [];
 
@@ -676,6 +717,7 @@
           const kin = getTargetKinematics(t);
           const deg = kin ? kin.deg : 0;
           const spec = THREAT_SPECS[t.type] || THREAT_SPECS.unknown_uav;
+          const spd = t.speed || spec.speed;
           const sel = t.id === selectedId ? 'selected' : '';
           return `
             <div class="t-card ${sel}" data-id="${t.id}">
@@ -688,7 +730,7 @@
                 <span style="font-size:11px;font-weight:800;color:#ff7b84;">${deg}° ${degToCompass(deg)}</span>
               </div>
               <div class="t-route">${t.from_name} → ${t.to_name}</div>
-              <div class="t-specs">~${t.speed || spec.speed} км/год • Висота: ${t.alt || spec.alt}</div>
+              <div class="t-specs">~${spd} км/год • ${t.alt || spec.alt} • ${kin ? formatETA(kin.pos, spd) : ''}</div>
             </div>
           `;
         }).join('');
@@ -713,18 +755,32 @@
         `).join('');
       }
 
+      // Группируем цели, летящие в одну точку назначения, чтобы развести их на карте
+      const destGroups = new Map();
+      targets.forEach(t => {
+        const key = Array.isArray(t.to_coords) ? `${t.to_coords[0].toFixed(2)}_${t.to_coords[1].toFixed(2)}` : t.id;
+        if (!destGroups.has(key)) destGroups.set(key, []);
+        destGroups.get(key).push(t.id);
+      });
+
       linesLayer.clearLayers();
       const activeIds = new Set();
 
       targets.forEach(t => {
-        const kin = getTargetKinematics(t);
+        const key = Array.isArray(t.to_coords) ? `${t.to_coords[0].toFixed(2)}_${t.to_coords[1].toFixed(2)}` : t.id;
+        const grp = destGroups.get(key) || [t.id];
+        const kin = getTargetKinematics(t, grp.indexOf(t.id), grp.length);
         if (!kin) return;
         activeIds.add(t.id);
         const sel = t.id === selectedId;
 
-        // Точка фиксации (белый маячок) + красный пунктирный хвост от старта до цели
-        if (Array.isArray(kin.startPt)) {
-          L.polyline([kin.startPt, kin.pos], {
+        // Отрисовка полной ломаной истории маршрута цели
+        const histCoords = Array.isArray(t.route_points) && t.route_points.length >= 2
+          ? t.route_points.slice(0, -1).map(p => p.coords).concat([kin.pos])
+          : (Array.isArray(kin.startPt) ? [kin.startPt, kin.pos] : []);
+
+        if (histCoords.length >= 2) {
+          L.polyline(histCoords, {
             color: '#ff2e3b',
             weight: sel ? 3 : 2.2,
             opacity: 0.85,
@@ -737,7 +793,7 @@
             iconSize: [14, 14],
             iconAnchor: [7, 7]
           });
-          L.marker(kin.startPt, { icon: beaconIcon, interactive: false }).addTo(linesLayer);
+          L.marker(histCoords[0], { icon: beaconIcon, interactive: false }).addTo(linesLayer);
         }
 
         const sz = sel ? 34 : 28;
@@ -753,6 +809,8 @@
           liveEntities.set(t.id, {
             marker,
             target: t,
+            grpIdx: grp.indexOf(t.id),
+            grpLen: grp.length,
             curLat: kin.pos[0],
             curLng: kin.pos[1],
             curDeg: kin.deg,
@@ -761,6 +819,8 @@
         } else {
           const ent = liveEntities.get(t.id);
           ent.target = t;
+          ent.grpIdx = grp.indexOf(t.id);
+          ent.grpLen = grp.length;
           const sig = `${sz}_${t.type}_${t.count}_${t.to_name}_${showTargetCaptions}`;
           if (ent.lastSig !== sig) {
             ent.lastSig = sig;
@@ -771,13 +831,7 @@
               iconAnchor: [sz / 2, sz / 2]
             }));
           }
-          if (sel) {
-            const spec = THREAT_SPECS[t.type] || THREAT_SPECS.unknown_uav;
-            document.getElementById('hud-deg').textContent = `${kin.deg}°`;
-            document.getElementById('hud-dir').textContent = degToCompass(kin.deg);
-            document.getElementById('hud-route').textContent = `${t.from_name} → ${t.to_name}`;
-            document.getElementById('hud-specs').textContent = `Швидкість: ~${t.speed || spec.speed} км/год • Висота: ${t.alt || spec.alt}`;
-          }
+          if (sel) updateHUD(t, kin);
         }
       });
 
@@ -791,7 +845,7 @@
 
     function animate() {
       liveEntities.forEach(ent => {
-        const kin = getTargetKinematics(ent.target);
+        const kin = getTargetKinematics(ent.target, ent.grpIdx || 0, ent.grpLen || 1);
         if (!kin || !kin.pos) return;
         ent.curLat += (kin.pos[0] - ent.curLat) * 0.25;
         ent.curLng += (kin.pos[1] - ent.curLng) * 0.25;
@@ -848,8 +902,40 @@
             }
           }
         } catch (_) {}
-      }, 1500);
+      }, 3000);
     }
+
+    function renderUserGeo() {
+      geoLayer.clearLayers();
+      if (!userCoords) return;
+      L.circle(userCoords, { radius: 5000, color: '#38bdf8', weight: 1.5, fillOpacity: 0.06, dashArray: '4 4' }).addTo(geoLayer);
+      L.circle(userCoords, { radius: 10000, color: '#38bdf8', weight: 1, fillOpacity: 0.02, dashArray: '2 6' }).addTo(geoLayer);
+      const uIcon = L.divIcon({
+        className: 'marker-wrap',
+        html: `<div class="user-beacon"></div>`,
+        iconSize: [16, 16],
+        iconAnchor: [8, 8]
+      });
+      L.marker(userCoords, { icon: uIcon }).addTo(geoLayer);
+    }
+
+    document.getElementById('btn-geo').addEventListener('click', e => {
+      if (userCoords) {
+        userCoords = null;
+        e.target.classList.remove('geo-on');
+        renderUserGeo();
+        render();
+        return;
+      }
+      if (!navigator.geolocation) return;
+      navigator.geolocation.getCurrentPosition(pos => {
+        userCoords = [pos.coords.latitude, pos.coords.longitude];
+        e.target.classList.add('geo-on');
+        renderUserGeo();
+        map.panTo(userCoords, { animate: true });
+        render();
+      });
+    });
 
     function closeDrawers() {
       document.querySelectorAll('.drawer').forEach(d => d.classList.remove('open'));
