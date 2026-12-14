@@ -13,7 +13,6 @@
       --bg-card: rgba(18, 25, 38, 0.96);
       --accent: #ff2e3b;
       --amber: #f59e0b;
-      --cyan: #38bdf8;
       --green: #22c55e;
       --border: rgba(255, 255, 255, 0.12);
       --text: #f8fafc;
@@ -31,17 +30,8 @@
       overflow: hidden;
     }
 
-    #map {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      z-index: 1;
-    }
-
-    .radar-tiles {
-      filter: grayscale(100%) contrast(125%) brightness(0.75);
-    }
+    #map { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 1; }
+    .radar-tiles { filter: grayscale(100%) contrast(125%) brightness(0.75); }
 
     .city-label {
       background: transparent !important;
@@ -50,7 +40,6 @@
       color: #f1f5f9;
       font-size: 11px;
       font-weight: 700;
-      letter-spacing: 0.2px;
       text-shadow: 0 1px 3px #000, 0 0 6px #000, 1px 0 2px #000, -1px 0 2px #000;
       white-space: nowrap;
       pointer-events: none;
@@ -94,21 +83,7 @@
       flex-shrink: 0;
     }
 
-    .avatar::after {
-      content: "";
-      position: absolute;
-      inset: -3px;
-      border-radius: 50%;
-      border: 1px solid rgba(255, 46, 59, 0.6);
-      animation: avatarPulse 2s infinite;
-    }
-
-    @keyframes avatarPulse {
-      0%, 100% { transform: scale(1); opacity: 0.8; }
-      50% { transform: scale(1.12); opacity: 0.2; }
-    }
-
-    .title-block h1 { font-size: 13px; font-weight: 800; letter-spacing: 0.3px; line-height: 1.15; }
+    .title-block h1 { font-size: 13px; font-weight: 800; line-height: 1.15; }
 
     .meta-line {
       display: flex;
@@ -154,7 +129,6 @@
       align-items: center;
       justify-content: center;
       gap: 5px;
-      transition: 0.15s ease;
     }
 
     .nav-btn.active {
@@ -167,7 +141,7 @@
       position: fixed;
       top: 68px;
       right: 10px;
-      width: 360px;
+      width: 350px;
       max-width: calc(100vw - 20px);
       max-height: calc(100vh - 84px);
       z-index: 880;
@@ -274,7 +248,7 @@
 
     .bridge-badge {
       display: inline-block;
-      padding: 5px 10px;
+      padding: 6px 11px;
       border-radius: 8px;
       background: rgba(245, 158, 11, 0.96);
       color: #05070a;
@@ -287,19 +261,6 @@
     }
 
     .marker-wrap { background: transparent !important; border: none !important; }
-
-    .radar-ring {
-      position: absolute;
-      inset: -5px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 46, 59, 0.78);
-      animation: ringWave 1.6s infinite ease-out;
-      pointer-events: none;
-    }
-    @keyframes ringWave {
-      0% { transform: scale(0.8); opacity: 0.95; }
-      100% { transform: scale(1.65); opacity: 0; }
-    }
 
     .course-chevron {
       position: absolute;
@@ -332,7 +293,7 @@
 
   <header class="header-bar">
     <div class="brand-group">
-      <div class="avatar" title="Пульс Неба Запоріжжя">
+      <div class="avatar">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2">
           <circle cx="12" cy="12" r="9" stroke-opacity="0.5"/>
           <circle cx="12" cy="12" r="4"/>
@@ -373,7 +334,7 @@
 
   <aside class="drawer" id="drawer-settings">
     <div class="drawer-head">
-      <span>Налаштування радара</span>
+      <span>Налаштування</span>
       <button class="nav-btn" onclick="closeDrawers()">✕</button>
     </div>
     <div class="drawer-body">
@@ -388,20 +349,10 @@
       </div>
 
       <div class="setting-row">
-        <label>Відображення та сповіщення</label>
+        <label>Звук та розмір позначок</label>
         <div class="layer-grid">
-          <button class="nav-btn active" id="toggle-vectors">Лінія курсу: УВІМК</button>
-          <button class="nav-btn active" id="toggle-pulse">Імпульс цілі: УВІМК</button>
-          <button class="nav-btn" id="toggle-follow">Авто-стеження: ВИМК</button>
-          <button class="nav-btn" id="toggle-sound">Звук тривоги: ВИМК</button>
-        </div>
-      </div>
-
-      <div class="setting-row">
-        <label>Розмір позначок на карті</label>
-        <div class="layer-grid" id="size-buttons">
-          <button class="nav-btn" data-size="32">Компактний</button>
-          <button class="nav-btn active" data-size="38">Збільшений</button>
+          <button class="nav-btn" id="toggle-sound">Звук: ВИМК</button>
+          <button class="nav-btn active" id="toggle-size">Іконки: Великі</button>
         </div>
       </div>
     </div>
@@ -422,10 +373,7 @@
 
   <script>
     const tg = window.Telegram && window.Telegram.WebApp;
-    if (tg) {
-      tg.ready();
-      tg.expand();
-    }
+    if (tg) { tg.ready(); tg.expand(); }
 
     const FIREBASE_DB = 'https://pulse-of-the-sky-zaporizhzhia-default-rtdb.europe-west1.firebasedatabase.app';
     const ZP_CENTER = [47.8388, 35.1396];
@@ -436,6 +384,8 @@
       { name: "Бердянськ", coords: [46.7556, 36.7889], tier: 1 },
       { name: "Дніпро", coords: [48.4647, 35.0462], tier: 1 },
       { name: "Нікополь", coords: [47.5710, 34.3960], tier: 1 },
+      { name: "Покровськ", coords: [48.2820, 37.1750], tier: 1 },
+      { name: "Курахове", coords: [47.9850, 37.2950], tier: 1 },
 
       { name: "Вільнянськ", coords: [47.9430, 35.4320], tier: 2 },
       { name: "Новомиколаївка", coords: [47.9760, 35.9080], tier: 2 },
@@ -443,13 +393,12 @@
       { name: "Степногірськ", coords: [47.5892, 35.3611], tier: 2 },
       { name: "Василівка", coords: [47.4367, 35.2800], tier: 2 },
       { name: "Енергодар", coords: [47.4989, 34.6558], tier: 2 },
-      { name: "Дніпрорудне", coords: [47.3766, 34.9781], tier: 2 },
       { name: "Оріхів", coords: [47.5667, 35.7833], tier: 2 },
       { name: "Гуляйполе", coords: [47.6610, 36.2650], tier: 2 },
       { name: "Пологи", coords: [47.4760, 36.2540], tier: 2 },
       { name: "Токмак", coords: [47.2478, 35.7022], tier: 2 },
       { name: "Покровське", coords: [47.9820, 36.2350], tier: 2 },
-      { name: "Синельникове", coords: [48.3180, 35.5120], tier: 2 },
+      { name: "Велика Новосілка", coords: [47.8380, 36.8350], tier: 2 },
 
       { name: "Парк Перемоги", coords: [47.8328, 35.1565], tier: 3 },
       { name: "Річпорт", coords: [47.8655, 35.0920], tier: 3 },
@@ -465,23 +414,18 @@
       { name: "Хортиця", coords: [47.8180, 35.0820], tier: 3 },
       { name: "Аеропорт", coords: [47.8669, 35.3156], tier: 3 },
       { name: "Наталівка", coords: [47.8325, 35.3490], tier: 3 },
-      { name: "Лежине", coords: [47.7215, 35.2545], tier: 3 },
-      { name: "Балабине", coords: [47.7445, 35.2210], tier: 3 },
-      { name: "Кушугум", coords: [47.6750, 35.2120], tier: 3 },
-      { name: "Малокатеринівка", coords: [47.6580, 35.2420], tier: 3 },
-      { name: "Богатирівка", coords: [47.9210, 35.3350], tier: 3 },
-      { name: "Матвіївка", coords: [47.8860, 35.3240], tier: 3 }
+      { name: "Лежине", coords: [47.7215, 35.2545], tier: 3 }
     ];
 
     const THREAT_SPECS = {
       shahed: { name: "Шахед", speed: 195, alt: "400–1200 м", color: "#f59e0b" },
       unknown_uav: { name: "Невідомий БпЛА", speed: 175, alt: "500–1500 м", color: "#cbd5e1" },
-      banderol: { name: "Бандероль", speed: 240, alt: "300–900 м", color: "#fb923c" },
+      banderol: { name: "Бандероль", speed: 260, alt: "300–900 м", color: "#fb923c" },
       recon_uav: { name: "Розвідувальний БпЛА", speed: 125, alt: "2500–4500 м", color: "#38bdf8" },
       molniya: { name: "БпЛА Молнія", speed: 135, alt: "150–500 м", color: "#a3e635" },
       lancet: { name: "Ланцет", speed: 125, alt: "100–400 м", color: "#eab308" },
       fpv: { name: "FPV-дрон", speed: 110, alt: "30–180 м", color: "#c084fc" },
-      jet_uav: { name: "Реактивний БпЛА", speed: 620, alt: "1500–3500 м", color: "#ff2e3b" },
+      jet_uav: { name: "Реактивний БпЛА", speed: 650, alt: "1500–3500 м", color: "#ff2e3b" },
       su34: { name: "Су-34", speed: 1150, alt: "7000–10000 м", color: "#06b6d4" },
       su35: { name: "Су-35", speed: 1350, alt: "8000–11000 м", color: "#3b82f6" },
       su30: { name: "Су-30", speed: 1250, alt: "7500–10500 м", color: "#60a5fa" },
@@ -494,7 +438,6 @@
       artillery: { name: "Артилерія", speed: 1200, alt: "1–4 км", color: "#65a30d" }
     };
 
-    // Контрастные тактические значки на тёмной капсуле (отлично читаются на любом фоне карты)
     function getThreatSVG(type, sz = 38) {
       const c = (THREAT_SPECS[type] && THREAT_SPECS[type].color) || "#cbd5e1";
       const bg = `<circle cx="32" cy="32" r="28" fill="#0b0f17" stroke="${c}" stroke-width="3.2"/>`;
@@ -540,12 +483,8 @@
     const bridgesLayer = L.layerGroup().addTo(map);
     const linesLayer = L.layerGroup().addTo(map);
     const targetsLayer = L.layerGroup().addTo(map);
-
     const liveEntities = new Map();
 
-    let vectorsEnabled = true;
-    let pulseEnabled = true;
-    let followEnabled = false;
     let soundEnabled = false;
     let baseIconSize = 38;
     let selectedId = null;
@@ -615,6 +554,7 @@
       return (current + diff * factor + 360) % 360;
     }
 
+    // Непрерывное движение: цель летит к точке назначения, а после её пролёта продолжает движение по курсу
     function getTargetKinematics(t) {
       if (!Array.isArray(t.to_coords) || t.to_coords.length !== 2) return null;
       const nowSec = Date.now() / 1000;
@@ -632,30 +572,25 @@
 
       const startPt = Array.isArray(t.from_coords) ? t.from_coords : t.to_coords;
       const endPt = t.to_coords;
-      const totalKm = distKm(startPt, endPt);
+      const totalKm = Math.max(1.0, distKm(startPt, endPt));
       const deg = Number.isFinite(t.heading) ? t.heading : bearing(startPt, endPt);
 
-      if (totalKm < 0.3) return { pos: startPt, deg, showLine: false };
-
-      // Движение от точки старта к точке назначения без зависания
       const travelKm = speed * (elapsedSec / 3600);
-      const frac = Math.min(1.0, Math.max(0.12, travelKm / totalKm));
+      const frac = Math.min(1.35, Math.max(0.08, travelKm / totalKm));
       return {
         pos: [
           startPt[0] + (endPt[0] - startPt[0]) * frac,
           startPt[1] + (endPt[1] - startPt[1]) * frac
         ],
         deg,
-        showLine: true
+        showLine: frac < 1.0
       };
     }
 
     function buildMarkerHTML(t, sz, deg) {
       const cntBadge = Number(t.count || 1) > 1 ? `<span class="count-pill">×${t.count}</span>` : '';
-      const ringHTML = pulseEnabled ? `<div class="radar-ring"></div>` : '';
       return `
         <div style="position:relative;width:${sz}px;height:${sz}px;">
-          ${ringHTML}
           <div class="rotator" style="width:${sz}px;height:${sz}px;transform:rotate(${deg}deg);transform-origin:center center;will-change:transform;">
             <svg class="course-chevron" viewBox="0 0 14 14">
               <path d="M2 11 L7 2 L12 11" fill="none" stroke="#ff2e3b" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
@@ -743,10 +678,7 @@
         tList.querySelectorAll('.t-card').forEach(card => {
           card.addEventListener('click', () => {
             const item = targets.find(x => x.id === card.dataset.id);
-            if (item) {
-              closeDrawers();
-              selectTarget(item);
-            }
+            if (item) { closeDrawers(); selectTarget(item); }
           });
         });
       }
@@ -772,7 +704,7 @@
         activeIds.add(t.id);
         const sel = t.id === selectedId;
 
-        if (vectorsEnabled && kin.showLine && Array.isArray(t.to_coords)) {
+        if (kin.showLine && Array.isArray(t.to_coords)) {
           L.polyline([kin.pos, t.to_coords], {
             color: '#ff2e3b',
             weight: sel ? 3 : 2,
@@ -797,13 +729,12 @@
             curLat: kin.pos[0],
             curLng: kin.pos[1],
             curDeg: kin.deg,
-            lastSig: `${sz}_${t.type}_${t.count}_${pulseEnabled}`
+            lastSig: `${sz}_${t.type}_${t.count}`
           });
-          if (followEnabled) map.panTo(kin.pos, { animate: true });
         } else {
           const ent = liveEntities.get(t.id);
           ent.target = t;
-          const sig = `${sz}_${t.type}_${t.count}_${pulseEnabled}`;
+          const sig = `${sz}_${t.type}_${t.count}`;
           if (ent.lastSig !== sig) {
             ent.lastSig = sig;
             ent.marker.setIcon(L.divIcon({
@@ -833,12 +764,11 @@
       liveEntities.forEach(ent => {
         const kin = getTargetKinematics(ent.target);
         if (!kin || !kin.pos) return;
-        // Быстрый отклик при обновлении точки без зависания
-        ent.curLat += (kin.pos[0] - ent.curLat) * 0.22;
-        ent.curLng += (kin.pos[1] - ent.curLng) * 0.22;
+        ent.curLat += (kin.pos[0] - ent.curLat) * 0.25;
+        ent.curLng += (kin.pos[1] - ent.curLng) * 0.25;
         ent.marker.setLatLng([ent.curLat, ent.curLng]);
 
-        ent.curDeg = lerpAngle(ent.curDeg, kin.deg, 0.25);
+        ent.curDeg = lerpAngle(ent.curDeg, kin.deg, 0.28);
         const el = ent.marker.getElement();
         if (el) {
           const rot = el.querySelector('.rotator');
@@ -928,40 +858,17 @@
       });
     });
 
-    document.getElementById('toggle-vectors').addEventListener('click', e => {
-      vectorsEnabled = !vectorsEnabled;
-      e.target.classList.toggle('active', vectorsEnabled);
-      e.target.textContent = vectorsEnabled ? 'Лінія курсу: УВІМК' : 'Лінія курсу: ВИМК';
-      render();
-    });
-
-    document.getElementById('toggle-pulse').addEventListener('click', e => {
-      pulseEnabled = !pulseEnabled;
-      e.target.classList.toggle('active', pulseEnabled);
-      e.target.textContent = pulseEnabled ? 'Імпульс цілі: УВІМК' : 'Імпульс цілі: ВИМК';
-      render();
-    });
-
-    document.getElementById('toggle-follow').addEventListener('click', e => {
-      followEnabled = !followEnabled;
-      e.target.classList.toggle('active', followEnabled);
-      e.target.textContent = followEnabled ? 'Авто-стеження: УВІМК' : 'Авто-стеження: ВИМК';
-    });
-
     document.getElementById('toggle-sound').addEventListener('click', e => {
       soundEnabled = !soundEnabled;
       e.target.classList.toggle('active', soundEnabled);
-      e.target.textContent = soundEnabled ? 'Звук тривоги: УВІМК' : 'Звук тривоги: ВИМК';
+      e.target.textContent = soundEnabled ? 'Звук: УВІМК' : 'Звук: ВИМК';
       if (soundEnabled) playRadarPing();
     });
 
-    document.querySelectorAll('#size-buttons .nav-btn').forEach(btn => {
-      btn.addEventListener('click', () => {
-        baseIconSize = Number(btn.dataset.size || 38);
-        document.querySelectorAll('#size-buttons .nav-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        render();
-      });
+    document.getElementById('toggle-size').addEventListener('click', e => {
+      baseIconSize = baseIconSize === 38 ? 32 : 38;
+      e.target.textContent = baseIconSize === 38 ? 'Іконки: Великі' : 'Іконки: Компактні';
+      render();
     });
 
     render();
